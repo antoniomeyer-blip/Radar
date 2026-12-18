@@ -12,4 +12,4 @@
 - Mesmos valores de `OE_CREDENTIALS_KEY`, `OE_TRACKING_SECRET`, `OE_INTERNAL_API_TOKEN`; `OE_APP_URL` = URL do app.
 
 ## Manter a Render acordada
-- `deploy/keepalive`: `npx wrangler deploy` (cron a cada 10 min chama `/healthz`).
+- `deploy/keepalive`: worker `radar-keepalive` na Cloudflare (Workers Builds, raiz `/deploy/keepalive`, `npx wrangler deploy`); cron a cada 10 min chama `/healthz`.

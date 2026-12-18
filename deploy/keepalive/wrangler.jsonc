@@ -4,6 +4,6 @@
   "main": "index.js",
   "compatibility_date": "2026-12-01",
   "triggers": { "crons": ["*/10 * * * *"] },
-  // troque pela URL do serviço na Render (ex.: https://radar-workers.onrender.com/healthz)
+  // URL confirmada do serviço radar-workers na Render
   "vars": { "KEEPALIVE_URL": "https://radar-workers.onrender.com/healthz" }
 }
