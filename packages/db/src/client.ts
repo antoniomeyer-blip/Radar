@@ -15,7 +15,10 @@ export interface CreateDbOptions {
  * Conexão Postgres direta (Neon ou Supabase). TLS obrigatório fora de localhost.
  * Todo acesso a dados passa por `asUser` (RLS) ou `asService` (workers/webhooks).
  */
-export function createDb(url: string, opts: CreateDbOptions = {}): Db {
+export function createDb(rawUrl: string, opts: CreateDbOptions = {}): Db {
+  // O snippet do Neon traz channel_binding=require; no runtime da Cloudflare o
+  // certificado não pode ser "hasheado" e a conexão falha. TLS continua obrigatório.
+  const url = stripChannelBinding(rawUrl);
   const local = isLocal(url);
   return postgres(url, {
     max: opts.max ?? 5,
@@ -26,6 +29,10 @@ export function createDb(url: string, opts: CreateDbOptions = {}): Db {
     connection: { application_name: opts.applicationName ?? "radar" },
     onnotice: () => {},
   });
+}
+
+export function stripChannelBinding(url: string): string {
+  return url.replace(/([?&])channel_binding=[^&]*&?/, "$1").replace(/[?&]$/, "");
 }
 
 function isLocal(url: string): boolean {
