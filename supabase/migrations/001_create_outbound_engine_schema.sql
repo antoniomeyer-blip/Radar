@@ -728,6 +728,19 @@ BEGIN
   END LOOP;
 END $$;
 
+-- service_role (workers/BFF) acessa tudo. No Supabase ele já ignora RLS (BYPASSRLS);
+-- estas políticas tornam a migration portável para Postgres sem esse atributo (ex.: Neon).
+DO $$
+DECLARE t text;
+BEGIN
+  FOREACH t IN ARRAY ARRAY['workspaces','workspace_members','voice_profiles','channels','leads',
+                           'campaigns','trojan_audits','campaign_leads','outbound_queue',
+                           'messages','lead_events'] LOOP
+    EXECUTE format('CREATE POLICY %1$s_service_role ON outbound_engine.%1$I FOR ALL TO service_role
+                      USING (true) WITH CHECK (true)', t);
+  END LOOP;
+END $$;
+
 -- Eventos de telemetria são imutáveis para o usuário (só webhooks/service_role escrevem).
 DROP POLICY lead_events_insert ON outbound_engine.lead_events;
 DROP POLICY lead_events_update ON outbound_engine.lead_events;

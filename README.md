@@ -15,6 +15,7 @@ radar/
 ├── supabase/
 │   ├── config.toml                   ✅ [api] schemas = ["outbound_engine", ...]
 │   ├── migrations/
+│   │   ├── 000_neon_compat.sql                     ✅ só fora do Supabase: roles + auth.users/auth.uid()
 │   │   ├── 001_create_outbound_engine_schema.sql   ✅ schema, tabelas, RLS, fila, triggers, storage, cron
 │   │   └── 002_…                     (fases seguintes)
 │   ├── tests/
@@ -114,6 +115,12 @@ radar/
 - **`credentials_encrypted`** tem privilégio por coluna: o browser (`authenticated`) não consegue ler nem gravar; a cifragem é feita na aplicação.
 - **Regras no banco**: resposta inbound cancela os jobs `queued` do lead; opt-out encerra todas as campanhas do lead e bloqueia novo enfileiramento; `claim_next_job` respeita `status`, `paused_until` e `daily_limit`.
 - **Supabase-específico condicional**: Realtime, buckets privados (+ política de leitura por prefixo `<workspace_id>/`) e `pg_cron` só são aplicados se existirem, então a mesma migration roda em Postgres puro para CI.
+
+## Banco atual: Neon (plano Free)
+
+- Organização Neon **Radar**, projeto **radar** (`damp-art-06656617`), região AWS São Paulo, branch `production`, banco `neondb`.
+- Aplicadas pelo SQL Editor em 18/12/2026: `000_neon_compat.sql` e `001_create_outbound_engine_schema.sql`. Smoke test passou no Neon (PostgreSQL 18).
+- No Neon não existem Supabase Auth, Realtime nem Storage: as seções condicionais da 001 foram puladas e `pg_cron` não está ativo. O `auth.uid()` da 000 lê o claim `sub` do JWT; falta decidir o provedor de login (Neon Auth/Better Auth, Clerk etc.), o Realtime da Inbox e o storage dos cards.
 
 ## Como aplicar
 
