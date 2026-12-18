@@ -1,11 +1,15 @@
 # Projeto compose próprio: rede, env e recursos isolados de outras aplicações.
+#   cd workers/outbound-dispatcher && docker compose up -d --build
 name: outbound-engine-dispatcher
 services:
   outbound-dispatcher:
-    build: .
+    build:
+      context: ../..
+      dockerfile: workers/outbound-dispatcher/Dockerfile
     container_name: outbound-engine-dispatcher
     env_file: .env
     restart: unless-stopped
+    stop_grace_period: 30s
     deploy:
       replicas: 1        # concorrência por canal = 1 é garantida no banco (índice parcial + SKIP LOCKED)
       resources:
