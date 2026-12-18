@@ -1,0 +1,16 @@
+name: outbound-engine-scraper
+services:
+  scraper-worker:
+    build: .
+    container_name: outbound-engine-scraper
+    env_file: .env
+    restart: unless-stopped
+    shm_size: 1gb              # Chromium
+    ports: ["127.0.0.1:8080:8080"]
+    deploy:
+      resources:
+        limits: { cpus: "1.5", memory: 2G }
+    networks: [outbound_engine_net]
+networks:
+  outbound_engine_net:
+    name: outbound_engine_net

@@ -1,0 +1,16 @@
+# Projeto compose próprio: rede, env e recursos isolados de outras aplicações.
+name: outbound-engine-dispatcher
+services:
+  outbound-dispatcher:
+    build: .
+    container_name: outbound-engine-dispatcher
+    env_file: .env
+    restart: unless-stopped
+    deploy:
+      replicas: 1        # concorrência por canal = 1 é garantida no banco (índice parcial + SKIP LOCKED)
+      resources:
+        limits: { cpus: "0.5", memory: 256M }
+    networks: [outbound_engine_net]
+networks:
+  outbound_engine_net:
+    name: outbound_engine_net

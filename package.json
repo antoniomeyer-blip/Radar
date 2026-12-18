@@ -1,0 +1,11 @@
+{
+  "name": "radar",
+  "private": true,
+  "packageManager": "pnpm@10",
+  "scripts": {
+    "dev:web": "pnpm --filter @radar/web dev",
+    "dev:dispatcher": "pnpm --filter @radar/outbound-dispatcher dev",
+    "typecheck": "pnpm -r typecheck",
+    "db:types": "supabase gen types typescript --local --schema outbound_engine > packages/db-types/src/outbound-engine.ts"
+  }
+}

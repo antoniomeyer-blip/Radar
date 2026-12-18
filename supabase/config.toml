@@ -1,0 +1,4 @@
+# Trecho relevante: expõe o schema dedicado na Data API.
+[api]
+schemas = ["outbound_engine", "graphql_public"]
+extra_search_path = ["extensions"]

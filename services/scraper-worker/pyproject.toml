@@ -1,0 +1,13 @@
+[project]
+name = "radar-scraper-worker"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = [
+  "fastapi>=0.168",
+  "uvicorn[standard]>=0.34",
+  "playwright>=1.66",
+  "httpx>=0.28",
+  "dnspython>=2.7",
+  "pydantic-settings>=2.7",
+  "supabase>=2.15",
+]
