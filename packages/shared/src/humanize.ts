@@ -68,7 +68,8 @@ export function renderTemplate(tpl: string, vars: Record<string, string | null |
 
 export function firstName(fullName: string | null | undefined): string {
   if (!fullName) return "";
-  const first = fullName.trim().split(/\s+/)[0] ?? "";
+  const parts = fullName.trim().split(/\s+/);
+  const first = parts.find((w) => !/^(dr|dra|sr|sra|srta|prof|profa)\.?$/i.test(w)) ?? parts[0] ?? "";
   return first.charAt(0).toUpperCase() + first.slice(1).toLowerCase();
 }
 
