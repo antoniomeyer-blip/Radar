@@ -31,6 +31,11 @@ async function run<T>(fn: (d: Db) => Promise<T>): Promise<T> {
   const d = freshDb();
   try {
     return await fn(d);
+  } catch (e) {
+    // No Workers o stack chega sem a mensagem; registra o essencial (sem dados da conexão).
+    const err = e as { message?: string; code?: string; severity?: string; routine?: string };
+    console.error("db error", JSON.stringify({ message: err?.message, code: err?.code, severity: err?.severity, routine: err?.routine }));
+    throw e;
   } finally {
     await d.end({ timeout: 1 });
   }
