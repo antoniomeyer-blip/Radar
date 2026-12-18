@@ -1,0 +1,35 @@
+# Blueprint da Render: os dois workers do Radar num web service grátis.
+# Mantido acordado pelo deploy/keepalive (cron da Cloudflare a cada 10 min).
+services:
+  - type: web
+    name: radar-workers
+    runtime: docker
+    plan: free
+    region: virginia
+    dockerfilePath: ./deploy/render/Dockerfile
+    dockerContext: .
+    healthCheckPath: /healthz
+    autoDeploy: true
+    envVars:
+      - key: OE_DATABASE_URL
+        sync: false
+      - key: OE_APP_URL
+        sync: false
+      - key: OE_INTERNAL_API_TOKEN
+        sync: false
+      - key: OE_CREDENTIALS_KEY
+        sync: false
+      - key: OE_TRACKING_SECRET
+        sync: false
+      - key: OE_GOOGLE_MAPS_API_KEY
+        sync: false
+      - key: OE_RESEND_API_KEY
+        sync: false
+      - key: OE_GOOGLE_CLIENT_ID
+        sync: false
+      - key: OE_GOOGLE_CLIENT_SECRET
+        sync: false
+      - key: OE_MS_CLIENT_ID
+        sync: false
+      - key: OE_MS_CLIENT_SECRET
+        sync: false

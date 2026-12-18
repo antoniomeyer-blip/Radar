@@ -8,3 +8,8 @@ __pycache__/
 .venv/
 *.pyc
 supabase/.temp/
+*.tsbuildinfo
+.pytest_cache/
+.open-next/
+.wrangler/
+.dev.vars

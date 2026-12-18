@@ -1,11 +1,19 @@
 {
   "name": "radar",
   "private": true,
-  "packageManager": "pnpm@10",
+  "packageManager": "pnpm@10.28.0",
   "scripts": {
     "dev:web": "pnpm --filter @radar/web dev",
     "dev:dispatcher": "pnpm --filter @radar/outbound-dispatcher dev",
     "typecheck": "pnpm -r typecheck",
-    "db:types": "supabase gen types typescript --local --schema outbound_engine > packages/db-types/src/outbound-engine.ts"
+    "test": "pnpm -r test",
+    "build": "pnpm -r build",
+    "db:migrate": "node scripts/migrate.mjs",
+    "user:create": "node scripts/create-user.mjs"
+  },
+  "devDependencies": {
+    "bcryptjs": "^3.0.3",
+    "postgres": "^4.3.0",
+    "typescript": "6.0.3"
   }
 }
