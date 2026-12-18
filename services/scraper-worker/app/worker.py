@@ -10,7 +10,7 @@ from .collectors.google_maps import MapsNotConfigured
 from .config import settings
 from .db import jsonb, service_tx
 from .http import client
-from .jobs import handle_audit, handle_collect, handle_validate
+from .jobs import handle_audit, handle_card, handle_collect, handle_validate
 
 log = logging.getLogger("scraper.worker")
 MAX_ATTEMPTS = 3
@@ -56,6 +56,8 @@ class Worker:
                 result = await handle_collect(job, http)
             elif job["kind"] == "validate":
                 result = await handle_validate(job, http)
+            elif job["kind"] == "card":
+                result = await handle_card(job, self.shots)
             else:
                 result = await handle_audit(job, http, self.shots)
             await finish(job["id"], "done", result=result)

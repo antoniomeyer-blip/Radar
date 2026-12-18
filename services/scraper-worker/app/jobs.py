@@ -10,6 +10,7 @@ from psycopg import AsyncConnection
 from psycopg.errors import UniqueViolation
 
 from .audit.broken_funnel import detect
+from .audit.card import card_html
 from .audit.screenshot import Screenshotter
 from .collectors import cnpj as cnpj_mod
 from .collectors.google_maps import city_of, search_places
@@ -320,6 +321,41 @@ async def request_analysis(http: httpx.AsyncClient, audit_id: str) -> dict[str, 
         return {"status": r.status_code}
     except httpx.HTTPError as exc:
         return {"status": "error", "reason": f"{type(exc).__name__}: {exc}"[:200]}
+
+
+# -----------------------------------------------------------------------------
+# card (PNG 1080x1350 do Cavalo de Troia, pedido pelo app depois da análise da IA)
+# -----------------------------------------------------------------------------
+async def handle_card(job: dict[str, Any], shots: Screenshotter) -> dict[str, Any]:
+    audit_id = (job["input"] or {}).get("audit_id")
+    async with service_tx() as conn:
+        cur = await conn.execute(
+            """select a.id, a.workspace_id, a.lead_id, a.detected_gaps, a.created_at,
+                      coalesce(l.trade_name, l.company_name) as company, l.city
+                 from outbound_engine.trojan_audits a join outbound_engine.leads l on l.id = a.lead_id
+                where a.id = %s""", (audit_id,))
+        audit = await cur.fetchone()
+        if not audit:
+            return {"skipped": "auditoria não encontrada"}
+        cur = await conn.execute(
+            """select content from outbound_engine.assets where workspace_id = %s and lead_id = %s
+                 and kind = 'mobile_screenshot' order by created_at desc limit 1""", (audit["workspace_id"], audit["lead_id"]))
+        shot = await cur.fetchone()
+    gaps = audit["detected_gaps"] or []
+    if not gaps:
+        return {"skipped": "auditoria sem gargalos"}
+    png = await shots.render_html(card_html(
+        company=audit["company"], city=audit["city"], gaps=gaps,
+        screenshot_png=bytes(shot["content"]) if shot else None, checked_at=audit["created_at"]))
+    async with service_tx() as conn:
+        cur = await conn.execute(
+            """insert into outbound_engine.assets (workspace_id, lead_id, bucket, kind, mime_type, byte_size, sha256, content)
+               values (%s, %s, 'outbound-audit-assets', 'trojan_card', 'image/png', %s, %s, %s) returning id""",
+            (audit["workspace_id"], audit["lead_id"], len(png), hashlib.sha256(png).hexdigest(), png))
+        asset_id = str((await cur.fetchone())["id"])  # type: ignore[index]
+        await conn.execute("update outbound_engine.trojan_audits set asset_image_url = %s where id = %s",
+                           (f"asset:{asset_id}", audit["id"]))
+    return {"asset_id": asset_id, "bytes": len(png)}
 
 
 # -----------------------------------------------------------------------------

@@ -1,0 +1,9 @@
+{
+  "$schema": "../../apps/web/node_modules/wrangler/config-schema.json",
+  "name": "radar-keepalive",
+  "main": "index.js",
+  "compatibility_date": "2026-12-01",
+  "triggers": { "crons": ["*/10 * * * *"] },
+  // troque pela URL do serviço na Render (ex.: https://radar-workers.onrender.com/healthz)
+  "vars": { "KEEPALIVE_URL": "https://radar-workers.onrender.com/healthz" }
+}

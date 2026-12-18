@@ -25,7 +25,7 @@ export async function loginAction(_prev: AuthState, form: FormData): Promise<Aut
     const [u] = await tx<AuthUser[]>`select * from auth.users where lower(email) = ${email} for update`;
     if (!u) return { ok: false as const };
     if (u.locked_until && u.locked_until > new Date()) return { ok: false as const, locked: true };
-    const ok = await verifyPassword(parsed.data.password, u.password_hash);
+    const ok = await verifyPassword(tx, u.id, parsed.data.password);
     if (!ok) {
       const fails = u.failed_attempts + 1;
       await tx`update auth.users set failed_attempts = ${fails % MAX_FAILS},
@@ -55,9 +55,9 @@ export async function changePasswordAction(_prev: AuthState, form: FormData): Pr
   if (problem) return { error: problem };
   const updated = await serviceTx(async (tx) => {
     const [u] = await tx<AuthUser[]>`select * from auth.users where id = ${me.id} for update`;
-    if (!u || !(await verifyPassword(current, u.password_hash))) return null;
+    if (!u || !(await verifyPassword(tx, u.id, current))) return null;
     const [row] = await tx<AuthUser[]>`
-      update auth.users set password_hash = ${await hashPassword(next)}, must_change_password = false,
+      update auth.users set password_hash = ${await hashPassword(tx, next)}, must_change_password = false,
              session_version = session_version + 1
        where id = ${me.id} returning *`;
     return row ?? null;

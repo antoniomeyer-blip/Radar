@@ -53,6 +53,10 @@ export async function analyzeAudit(auditId: string): Promise<AnalyzeOutcome> {
     if (analysis.gaps.length === 0) {
       return { status: "discarded", reason: analysis.insufficient_evidence_reason ?? "nenhum gargalo verificável" } as const;
     }
+    // o card PNG é desenhado pelo scraper-worker (Chromium), fora do limite de CPU do app
+    await tx`
+      insert into outbound_engine.scrape_jobs (workspace_id, campaign_id, lead_id, kind, input)
+      values (${ctx.audit.workspace_id}, ${ctx.campaign.id}, ${lead.id}, 'card', ${tx.json({ audit_id: auditId })})`;
     const [cl] = await tx<{ id: string }[]>`
       insert into outbound_engine.campaign_leads (workspace_id, campaign_id, lead_id, trojan_audit_id, state)
       values (${ctx.audit.workspace_id}, ${ctx.campaign.id}, ${lead.id}, ${auditId}, 'pending_approval')

@@ -85,6 +85,19 @@ docker compose -f services/scraper-worker/docker-compose.yml up -d --build
 Sem acesso direto ao banco, `node scripts/migrate.mjs --print 002` e `node scripts/create-user.mjs ... --sql`
 imprimem o SQL para colar no SQL Editor do Neon.
 
+## Publicação (tudo grátis)
+
+| Parte | Onde | Como |
+|---|---|---|
+| App (`apps/web`) | Cloudflare Workers | `pnpm --filter @radar/web cf:deploy` (OpenNext). Segredos com `wrangler secret put`. |
+| Dispatcher + scraper | Render, 1 web service grátis | `render.yaml` + `deploy/render/Dockerfile` (os dois processos num container) |
+| Manter a Render acordada | Cloudflare cron | `deploy/keepalive` chama o `/healthz` a cada 10 min |
+| Banco | Neon Free | `pnpm db:migrate` |
+
+Limites que moldaram o código: o Workers grátis dá 10 ms de CPU por requisição, então o hash de senha
+(bcrypt, `auth.hash_password`) roda no Postgres e o card PNG é desenhado pelo scraper (job `card`);
+cada transação abre a própria conexão. A Render grátis só tem web service (750 h/mês), por isso um container só.
+
 ## Testes
 
 ```bash

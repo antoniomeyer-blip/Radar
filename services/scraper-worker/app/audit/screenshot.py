@@ -48,11 +48,28 @@ class Screenshotter:
                 meta["viewport_overflow"] = await page.evaluate(
                     "document.documentElement.scrollWidth > window.innerWidth + 4"
                 )
-                png = await page.screenshot(type="png", full_page=False)
+                # recorte no formato da "tela" do card (380x800): pega um pouco abaixo da dobra
+                width = page.viewport_size["width"] if page.viewport_size else 393
+                png = await page.screenshot(type="png", full_page=True,
+                                            clip={"x": 0, "y": 0, "width": width, "height": round(width * 800 / 380)})
                 return png, meta
             except PwError as exc:
                 meta["error"] = str(exc).splitlines()[0][:200]
                 return None, meta
+            finally:
+                await ctx.close()
+
+    async def render_html(self, html: str, width: int = 1080, height: int = 1350) -> bytes:
+        """Desenha um HTML local (sem rede) e devolve o PNG no tamanho exato."""
+        browser = await self._ensure()
+        async with self._sem:
+            ctx = await browser.new_context(viewport={"width": width, "height": height}, device_scale_factor=1,
+                                            java_script_enabled=False)
+            try:
+                page = await ctx.new_page()
+                await page.route("**/*", lambda route: route.abort() if not route.request.url.startswith("data:") else route.continue_())
+                await page.set_content(html, wait_until="load")
+                return await page.screenshot(type="png", clip={"x": 0, "y": 0, "width": width, "height": height})
             finally:
                 await ctx.close()
 

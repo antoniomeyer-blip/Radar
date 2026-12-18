@@ -1,0 +1,12 @@
+{
+  // App Next.js no Cloudflare Workers (plano grátis) via OpenNext.
+  // Segredos: wrangler secret put DATABASE_URL (e os demais de .env.example).
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "radar-web",
+  "main": ".open-next/worker.js",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
+  "observability": { "enabled": true },
+  "vars": { "NODE_ENV": "production" }
+}

@@ -10,3 +10,6 @@ __pycache__/
 supabase/.temp/
 *.tsbuildinfo
 .pytest_cache/
+.open-next/
+.wrangler/
+.dev.vars

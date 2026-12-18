@@ -166,3 +166,18 @@ async def test_collect_validate_audit(env, site_url, monkeypatch):
         shot = await cur.fetchone()
         assert shot["mime_type"] == "image/png" and shot["byte_size"] > 5_000
         cur = await conn.execute("select worker_id from outbound_engine.worker_heartbeats where instance = 'scraper-worker'")
+
+        # o app pede o card depois da análise da IA: o scraper desenha e guarda o PNG
+        await conn.execute(
+            """update outbound_engine.trojan_audits set detected_gaps = %s where id = %s""",
+            (db.jsonb([{"title": "Agendamento quebrado", "detail": "O link 'Agende' retorna HTTP 404.", "evidence_ref": "booking_links[0]", "severity": "high"}]), audit["id"]))
+    await jobs.enqueue(ws, "card", lead_id=str(lead["id"]), input={"audit_id": str(audit["id"])})
+    assert await run_all(Worker(), ws) == ["card"]
+    async with db.service_tx() as conn:
+        cur = await conn.execute("select asset_image_url from outbound_engine.trojan_audits where id = %s", (audit["id"],))
+        url = (await cur.fetchone())["asset_image_url"]
+        assert url.startswith("asset:")
+        cur = await conn.execute("select content from outbound_engine.assets where id = %s", (url[6:],))
+        png = bytes((await cur.fetchone())["content"])
+        assert png[:8] == b"\x89PNG\r\n\x1a\n"
+        open("/tmp/card-test.png", "wb").write(png)

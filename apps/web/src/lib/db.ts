@@ -7,7 +7,13 @@ declare global {
   var __radarDb: Db | undefined;
 }
 
-/** Pool único por processo (sobrevive ao hot reload em dev). */
+/**
+ * No Cloudflare Workers um socket não pode ser reaproveitado entre requisições:
+ * cada transação abre a própria conexão (max 1) e fecha no fim. Em Node (dev,
+ * Docker) mantemos um pool único por processo.
+ */
+export const onWorkers = typeof navigator !== "undefined" && navigator.userAgent === "Cloudflare-Workers";
+
 export function db(): Db {
   if (!globalThis.__radarDb) {
     globalThis.__radarDb = createDb(env().DATABASE_URL, { max: 5, applicationName: "radar:web" });
@@ -15,10 +21,25 @@ export function db(): Db {
   return globalThis.__radarDb;
 }
 
+/** Conexão dedicada (Workers: uma por transação ou por stream SSE). */
+export function freshDb(): Db {
+  return createDb(env().DATABASE_URL, { max: 1, applicationName: "radar:web" });
+}
+
+async function run<T>(fn: (d: Db) => Promise<T>): Promise<T> {
+  if (!onWorkers) return fn(db());
+  const d = freshDb();
+  try {
+    return await fn(d);
+  } finally {
+    await d.end({ timeout: 1 });
+  }
+}
+
 export function userTx<T>(userId: string, fn: (tx: Tx) => Promise<T>): Promise<T> {
-  return asUser(db(), userId, fn);
+  return run((d) => asUser(d, userId, fn));
 }
 
 export function serviceTx<T>(fn: (tx: Tx) => Promise<T>): Promise<T> {
-  return asService(db(), fn);
+  return run((d) => asService(d, fn));
 }

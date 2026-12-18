@@ -1,32 +1,20 @@
-import { randomBytes, scrypt as scryptCb, timingSafeEqual } from "node:crypto";
-import { promisify } from "node:util";
+import type { TransactionSql } from "postgres";
 
-const scrypt = promisify(scryptCb) as (pwd: string, salt: Buffer, keylen: number, opts: { N: number; r: number; p: number; maxmem: number }) => Promise<Buffer>;
+/**
+ * O hash (bcrypt via pgcrypto) é calculado no Postgres: no Cloudflare Workers grátis
+ * o app tem 10 ms de CPU por requisição e só espera a resposta do banco.
+ * Exige uma transação como service_role (serviceTx).
+ */
+type Tx = TransactionSql<Record<string, unknown>>;
 
-const N = 2 ** 15;
-const R = 8;
-const P = 1;
-const KEYLEN = 64;
-
-/** Formato: scrypt$N$r$p$salt(b64)$hash(b64) */
-export async function hashPassword(password: string): Promise<string> {
-  const salt = randomBytes(16);
-  const hash = await scrypt(password.normalize("NFKC"), salt, KEYLEN, { N, r: R, p: P, maxmem: 128 * N * R * 2 });
-  return `scrypt$${N}$${R}$${P}$${salt.toString("base64")}$${hash.toString("base64")}`;
+export async function hashPassword(tx: Tx, password: string): Promise<string> {
+  const [row] = await tx<{ h: string }[]>`select auth.hash_password(${password.normalize("NFKC")}) as h`;
+  return row!.h;
 }
 
-export async function verifyPassword(password: string, stored: string | null): Promise<boolean> {
-  if (!stored) return false;
-  const [algo, n, r, p, saltB64, hashB64] = stored.split("$");
-  if (algo !== "scrypt" || !n || !r || !p || !saltB64 || !hashB64) return false;
-  const expected = Buffer.from(hashB64, "base64");
-  const actual = await scrypt(password.normalize("NFKC"), Buffer.from(saltB64, "base64"), expected.length, {
-    N: Number(n),
-    r: Number(r),
-    p: Number(p),
-    maxmem: 128 * Number(n) * Number(r) * 2,
-  });
-  return actual.length === expected.length && timingSafeEqual(actual, expected);
+export async function verifyPassword(tx: Tx, userId: string, password: string): Promise<boolean> {
+  const [row] = await tx<{ ok: boolean }[]>`select auth.check_password(${userId}, ${password.normalize("NFKC")}) as ok`;
+  return row?.ok === true;
 }
 
 export function passwordProblems(pwd: string): string | null {

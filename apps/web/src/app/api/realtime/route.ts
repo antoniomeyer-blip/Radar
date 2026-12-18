@@ -1,6 +1,7 @@
 import type { NextRequest } from "next/server";
 import { getCurrentUser } from "@/lib/auth/session";
-import { userTx } from "@/lib/db";
+import { asUser, type Db } from "@radar/db";
+import { db, freshDb, onWorkers } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
 
@@ -23,10 +24,12 @@ export async function GET(req: NextRequest) {
     async start(controller) {
       const send = (event: string, data: unknown) => controller.enqueue(encoder.encode(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`));
       send("ready", { topics: [...wanted] });
+      // Workers: uma conexão para o stream inteiro (o plano grátis limita conexões por requisição)
+      const conn: Db = onWorkers ? freshDb() : db();
       const deadline = Date.now() + 5 * 60_000; // reconecta a cada 5 min (EventSource reabre sozinho)
       while (!req.signal.aborted && Date.now() < deadline) {
         try {
-          const [row] = await userTx(user.id, (tx) => tx<Record<Topic, string | null>[]>`
+          const [row] = await asUser(conn, user.id, (tx) => tx<Record<Topic, string | null>[]>`
             select
               (select greatest(max(m.created_at), (select max(e.created_at) from outbound_engine.lead_events e))::text
                  from outbound_engine.messages m) as inbox,
@@ -42,6 +45,7 @@ export async function GET(req: NextRequest) {
         }
         await new Promise((r) => setTimeout(r, 3000));
       }
+      if (onWorkers) await conn.end({ timeout: 1 });
       controller.close();
     },
   });

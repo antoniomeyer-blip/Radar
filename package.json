@@ -12,6 +12,7 @@
     "user:create": "node scripts/create-user.mjs"
   },
   "devDependencies": {
+    "bcryptjs": "^3.0.3",
     "postgres": "^4.3.0",
     "typescript": "6.0.3"
   }

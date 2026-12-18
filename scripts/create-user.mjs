@@ -8,12 +8,12 @@
  *     -> só imprime o SQL (para colar no SQL Editor do Neon).
  *
  * A senha é temporária (gerada se --password não vier) e precisa ser trocada no 1º acesso.
- * Hash: scrypt N=2^15, r=8, p=1 (mesmo formato de apps/web/src/lib/auth/password.ts).
+ * Hash: bcrypt custo 10 no formato $2a$ (o mesmo que auth.hash_password()/pgcrypto confere no banco).
  */
-import { randomBytes, scrypt as scryptCb } from "node:crypto";
-import { parseArgs, promisify } from "node:util";
+import { randomBytes } from "node:crypto";
+import { parseArgs } from "node:util";
+import bcrypt from "bcryptjs";
 
-const scrypt = promisify(scryptCb);
 const { values: a } = parseArgs({
   options: {
     email: { type: "string" },
@@ -37,12 +37,8 @@ function tempPassword() {
 }
 
 const password = a.password ?? tempPassword();
-const N = 2 ** 15;
-const r = 8;
-const p = 1;
-const salt = randomBytes(16);
-const hash = await scrypt(password.normalize("NFKC"), salt, 64, { N, r, p, maxmem: 128 * N * r * 2 });
-const encoded = `scrypt$${N}$${r}$${p}$${salt.toString("base64")}$${hash.toString("base64")}`;
+// pgcrypto só aceita o prefixo $2a$ (mesmo algoritmo do $2b$ do bcryptjs)
+const encoded = bcrypt.hashSync(password.normalize("NFKC"), 10).replace(/^\$2b\$/, "$2a$");
 const email = a.email.trim().toLowerCase();
 const slug =
   (a.workspace ?? "radar")
