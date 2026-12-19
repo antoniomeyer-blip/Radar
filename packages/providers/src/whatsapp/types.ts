@@ -27,7 +27,7 @@ export interface QrCodeResult {
  * Todos os números entram em E.164 (+5511...).
  */
 export interface WhatsAppProvider {
-  readonly name: "evolution" | "waha" | "cloud_api";
+  readonly name: "evolution" | "waha" | "cloud_api" | "simulator";
   /** Dispara presence (ex.: "composing") por `durationMs`. Pode ser no-op. */
   sendPresence(to: string, presence: Presence, durationMs: number): Promise<void>;
   sendText(to: string, text: string): Promise<SendResult>;
