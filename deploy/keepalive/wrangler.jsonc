@@ -7,5 +7,7 @@
   // Lista vazia apaga o cron no deploy. Para religar: ["*/10 * * * *"].
   "triggers": { "crons": [] },
   // URL confirmada do serviço radar-workers na Render
-  "vars": { "KEEPALIVE_URL": "https://radar-workers.onrender.com/healthz" }
+  "vars": { "KEEPALIVE_URL": "https://radar-workers.onrender.com/healthz" },
+  // Prévia dos PRs: endereço neutro, para nunca acordar o serviço da Render
+  "previews": { "vars": { "KEEPALIVE_URL": "https://example.com/" } }
 }
