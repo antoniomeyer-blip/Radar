@@ -31,6 +31,8 @@ export interface DemoLead {
   signals?: DemoSignal[];
   summary?: string;
   gaps?: DemoGap[];
+  /** Card já desenhado em public/demo, para não depender do scraper-worker na apresentação. */
+  card?: string;
   hook?: string[];
   chat?: DemoMessage[];
 }
@@ -54,6 +56,7 @@ export const DEMO_LEADS: DemoLead[] = [
       ["degree_or_specialization", "linkedin", 14, "MBA em Gestão de Clínicas", "professional"],
     ],
     summary: "Concluiu formação em inteligência emocional e diz que quer fazer oratória em 2027.",
+    card: "/demo/sorriso.jpg",
     gaps: [
       { title: "Botão de agendar leva a uma página que não abre", detail: "O botão Agende sua avaliação responde erro 404 no celular e no computador.", evidence_ref: "links.agendar.status=404", severity: "high" },
       { title: "Perfil do Google sem link de agendamento", detail: "A ficha mostra telefone e rota, mas não oferece agendamento direto.", evidence_ref: "google_maps.booking_link=null", severity: "medium" },
@@ -68,6 +71,7 @@ export const DEMO_LEADS: DemoLead[] = [
       ["learning_habit", "linkedin", 3, "Leio um livro de desenvolvimento pessoal por mês."],
     ],
     summary: "Está cursando liderança e participou de uma imersão de autoconhecimento neste ano.",
+    card: "/demo/pele.jpg",
     gaps: [{ title: "Site leva 11 segundos para abrir no celular", detail: "A primeira imagem da página inicial tem 6 MB e segura o carregamento.", evidence_ref: "mobile.lcp_ms=11200", severity: "high" }],
     hook: ["Oi, Renata!", "Abri o site do Instituto no celular e ele levou uns 11 segundos para aparecer. Muita gente desiste antes disso.", "Achei o motivo e é simples de resolver. Quer que eu te mostre?"],
   },
@@ -78,6 +82,7 @@ export const DEMO_LEADS: DemoLead[] = [
       ["growth_goal", "linkedin", 2, "Meu foco agora é aprender a delegar e desenvolver o time."],
     ],
     summary: "Fez curso de comunicação e declara meta de aprender a delegar.",
+    card: "/demo/prisma.jpg",
     gaps: [{ title: "Formulário de contato não envia", detail: "O botão Enviar não faz nada: a página chama um endereço que não existe mais.", evidence_ref: "forms.contato.action_status=410", severity: "high" }],
     hook: ["Oi, Eduardo, tudo certo?", "Preenchi o formulário de contato do site da Prisma e ele não envia. Pode ter cliente achando que vocês não responderam.", "Posso te mandar o print do erro?"],
   },
@@ -85,6 +90,7 @@ export const DEMO_LEADS: DemoLead[] = [
     company: "Odonto Jardim", person: "Paulo Siqueira", role: "Proprietário", city: "Guarulhos", uf: "SP", campaign: 0, state: "pending_approval",
     signals: [["degree_or_specialization", "linkedin", 30, "Especialização em Implantodontia", "professional"]],
     summary: "Tem especialização técnica, sem sinal recente de curso de desenvolvimento pessoal.",
+    card: "/demo/odonto.jpg",
     gaps: [{ title: "WhatsApp do site aponta para número antigo", detail: "O link do site usa um telefone diferente do que está na ficha do Google.", evidence_ref: "whatsapp.site!=google_maps.phone", severity: "medium" }],
     hook: ["Oi, Paulo!", "O WhatsApp que está no site da Odonto Jardim é diferente do que aparece no Google. Sabia disso?", "Posso te mostrar onde está cada um?"],
   },

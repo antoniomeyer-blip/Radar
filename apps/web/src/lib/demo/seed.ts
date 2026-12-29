@@ -72,7 +72,7 @@ export async function seedDemo(tx: Tx, userId: string, now = new Date()): Promis
 
   const audited = all.filter((a) => a.auditId);
   await tx`insert into outbound_engine.trojan_audits ${tx(audited.map(({ l, id, auditId, campaign, slug, createdAt }) => ({
-    id: auditId!, workspace_id: ws, lead_id: id, campaign_id: campaign.id, audit_type: "broken_funnel", created_at: createdAt,
+    id: auditId!, workspace_id: ws, lead_id: id, campaign_id: campaign.id, audit_type: "broken_funnel", created_at: createdAt, asset_image_url: l.card ?? null,
     raw_evidence: tx.json({ demo: true, site: `https://${slug}.example`, achados: l.gaps!.map((g) => g.evidence_ref) }),
     detected_gaps: tx.json(l.gaps as never), hook_bubbles: tx.json(l.hook ?? []),
     delivery_bubbles: tx.json(["Aqui está o que encontrei.", "Se quiser, te explico em 5 minutos como resolver."]),
@@ -118,16 +118,9 @@ export async function seedDemo(tx: Tx, userId: string, now = new Date()): Promis
     payload: tx.json({ bubbles: [] }), idempotency_key: `demo:${ws}:${i}`, scheduled_for: ago(60 + i * 20), sent_at: ago(59 + i * 20),
   })))}`;
 
-  await tx`insert into outbound_engine.scrape_jobs ${tx([
-    ...campaigns.map((c, i) => ({
-      workspace_id: ws, campaign_id: c.id, lead_id: null as string | null, kind: "collect", status: "done", created_by: userId,
-      input: tx.json({ demo: true }), result: tx.json({ leads_found: DEMO_CAMPAIGNS[i]!.found, leads_kept: DEMO_CAMPAIGNS[i]!.kept }), finished_at: now as Date | null,
-    })),
-    // O worker desenha o card de verdade a partir dos gargalos fictícios.
-    ...audited.map((a) => ({
-      workspace_id: ws, campaign_id: a.campaign.id, lead_id: a.id as string | null, kind: "card", status: "queued", created_by: userId,
-      input: tx.json({ audit_id: a.auditId }), result: tx.json({}), finished_at: null as Date | null,
-    })),
-  ])}`;
+  await tx`insert into outbound_engine.scrape_jobs ${tx(campaigns.map((c, i) => ({
+    workspace_id: ws, campaign_id: c.id, kind: "collect", status: "done", created_by: userId,
+    input: tx.json({ demo: true }), result: tx.json({ leads_found: DEMO_CAMPAIGNS[i]!.found, leads_kept: DEMO_CAMPAIGNS[i]!.kept }), finished_at: now,
+  })))}`;
   return ws;
 }

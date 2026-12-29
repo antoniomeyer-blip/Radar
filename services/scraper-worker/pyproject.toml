@@ -5,7 +5,8 @@ requires-python = ">=3.12"
 dependencies = [
   "fastapi>=0.168",
   "uvicorn[standard]>=0.54",
-  "playwright>=1.66",
+  # Igual à versão da imagem base dos Dockerfiles: outra versão não acha o Chromium.
+  "playwright==1.66.0",
   "httpx>=0.29",
   "dnspython>=2.9",
   "pydantic-settings>=2.16",
