@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Activity, Inbox, Layers, Megaphone, Radio, Users } from "lucide-react";
+import { Activity, FlaskConical, Inbox, Layers, Megaphone, Radio, Users } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const ITEMS = [
@@ -12,6 +12,7 @@ const ITEMS = [
   { href: "/campaigns", label: "Campanhas", icon: Megaphone },
   { href: "/channels", label: "Canais", icon: Radio },
   { href: "/health", label: "Saúde", icon: Activity },
+  { href: "/teste", label: "Modo Teste", icon: FlaskConical },
 ];
 
 export function Nav({ counts }: { counts: Partial<Record<string, number>> }) {

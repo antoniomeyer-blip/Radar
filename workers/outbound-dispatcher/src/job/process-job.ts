@@ -138,7 +138,9 @@ async function sendWhatsApp(
     await finish(deps, job, "failed", { reason: "lead_sem_whatsapp" });
     return false;
   }
-  const creds = { provider: channel.provider, ...credentialsOf<Record<string, unknown>>(channel, deps) } as WhatsAppCredentials;
+  // O simulador não fala com a rede, então não tem credencial.
+  const secret = channel.provider === "simulator" ? {} : credentialsOf<Record<string, unknown>>(channel, deps);
+  const creds = { provider: channel.provider, ...secret } as WhatsAppCredentials;
   const wa = deps.makeWhatsApp?.(creds, channel) ?? createWhatsAppProvider(creds);
 
   // checkNumberStatus antes de agendar/enviar (não conta para o circuit breaker).
@@ -161,7 +163,7 @@ async function sendWhatsApp(
     await wa.sendPresence(to, "composing", ms);
     // Evolution segura o delay no servidor e WAHA dorme entre start/stopTyping; a Cloud API não tem
     // "digitando…" para primeiro contato, então só respeitamos o mesmo ritmo.
-    if (wa.name === "cloud_api") await wait(ms);
+    if (wa.name === "cloud_api" || wa.name === "simulator") await wait(ms);
     const r = await wa.sendText(to, text);
     ids.push(r.providerMessageId);
     await recordMessage(deps, job, channel, lead, { kind: "wpp_text", body_text: text, provider_message_id: r.providerMessageId, thread_ref: to });

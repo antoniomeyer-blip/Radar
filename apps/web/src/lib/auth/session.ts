@@ -23,6 +23,7 @@ export async function startSession(user: Pick<AuthUser, "id" | "email" | "sessio
 
 export async function endSession(): Promise<void> {
   (await cookies()).delete(SESSION_COOKIE);
+  (await cookies()).delete(WORKSPACE_COOKIE);
 }
 
 export interface CurrentUser {
@@ -55,12 +56,16 @@ export interface WorkspaceContext {
   role: WorkspaceMember["role"];
 }
 
+/** Área escolhida no menu lateral. Só vale se o usuário for membro dela. */
+export const WORKSPACE_COOKIE = "radar_ws";
+
 export const requireWorkspace = cache(async (): Promise<WorkspaceContext> => {
   const user = await requireUser();
+  const picked = (await cookies()).get(WORKSPACE_COOKIE)?.value ?? "";
   const rows = await userTx(user.id, (tx) => tx<(Workspace & { role: WorkspaceMember["role"] })[]>`
     select w.*, m.role from outbound_engine.workspaces w
       join outbound_engine.workspace_members m on m.workspace_id = w.id and m.user_id = ${user.id}
-     order by w.created_at limit 1`);
+     order by (w.id::text = ${picked}) desc, coalesce((w.settings ->> 'demo')::boolean, false), w.created_at limit 1`);
   const ws = rows[0];
   if (!ws) redirect("/sem-workspace");
   const { role, ...workspace } = ws;

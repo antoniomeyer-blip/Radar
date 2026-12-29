@@ -87,7 +87,7 @@ export interface Channel {
   created_at: Date;
   updated_at: Date;
 }
-export type ChannelProvider = "evolution" | "waha" | "cloud_api" | "google" | "microsoft" | "smtp_resend" | "smtp_ses";
+export type ChannelProvider = "evolution" | "waha" | "cloud_api" | "google" | "microsoft" | "smtp_resend" | "smtp_ses" | "simulator";
 /** Colunas que `authenticated` pode ler (sem credentials_encrypted). */
 export type ChannelPublic = Omit<Channel, "credentials_encrypted">;
 
