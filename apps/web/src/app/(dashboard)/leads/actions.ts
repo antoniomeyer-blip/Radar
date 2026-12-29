@@ -5,6 +5,7 @@ import { z } from "zod";
 import type { Tx } from "@radar/db";
 import { canWrite, requireWorkspace } from "@/lib/auth/session";
 import { userTx } from "@/lib/db";
+import { optOutLead } from "@/lib/privacy";
 
 export interface LeadFormState {
   ok?: string;
@@ -64,4 +65,33 @@ export async function evaluatePendingAction(): Promise<void> {
     if (rows.length) await enqueue(tx, workspace.id, rows.map((r) => r.id));
   });
   revalidatePath("/leads");
+}
+
+const Basis = z.object({
+  lead_id: z.string().uuid(),
+  legal_basis: z.enum(["legitimate_interest", "consent", "contract"]),
+  legal_basis_note: z.string().trim().max(500),
+});
+
+export async function saveLegalBasisAction(_prev: LeadFormState, form: FormData): Promise<LeadFormState> {
+  const { user, workspace, role } = await requireWorkspace();
+  if (!canWrite(role)) return { error: "Seu papel é somente leitura." };
+  const p = Basis.safeParse({ lead_id: form.get("lead_id"), legal_basis: form.get("legal_basis"), legal_basis_note: form.get("legal_basis_note") ?? "" });
+  if (!p.success) return { error: "Confira a base legal: a anotação pode ter até 500 caracteres." };
+  const { lead_id, legal_basis, legal_basis_note } = p.data;
+  if (legal_basis === "consent" && !legal_basis_note) return { error: "Anote quando e como o lead deu o consentimento." };
+  const rows = await userTx(user.id, (tx) => tx`
+    update outbound_engine.leads set legal_basis = ${legal_basis}, legal_basis_note = ${legal_basis_note || null}
+     where id = ${lead_id} and workspace_id = ${workspace.id} returning id`);
+  revalidatePath("/leads");
+  return rows.length ? { ok: "Base legal salva." } : { error: "Lead não encontrado." };
+}
+
+export async function optOutLeadAction(leadId: string): Promise<LeadFormState> {
+  const { user, workspace, role } = await requireWorkspace();
+  if (!canWrite(role)) return { error: "Seu papel é somente leitura." };
+  if (!z.string().uuid().safeParse(leadId).success) return { error: "Lead inválido." };
+  const done = await optOutLead(user.id, workspace.id, leadId, "leads");
+  revalidatePath("/leads");
+  return done ? { ok: "Lead descadastrado." } : { error: "Lead não encontrado ou já descadastrado." };
 }

@@ -1,4 +1,4 @@
-"""Ponta a ponta contra um Postgres com as migrations 000-004 (OE_TEST_DATABASE_URL).
+"""Ponta a ponta contra um Postgres com as migrations 000-006 (OE_TEST_DATABASE_URL).
 
 Places/BrasilAPI/Instagram/callback do BFF são simulados; o site do lead é servido de verdade em
 127.0.0.1 para o Playwright tirar o screenshot mobile.
@@ -200,3 +200,37 @@ async def test_collect_validate_audit(env, site_url, monkeypatch):
     async with db.service_tx() as conn:
         cur = await conn.execute("select 1 from outbound_engine.lead_learning_scores where lead_id = %s", (lead["id"],))
         assert await cur.fetchone() is None
+
+    # LGPD: descadastrado não é atualizado; apagado e captado de novo, não volta
+    row = {**{k: None for k in ("cnpj", "decision_maker_name", "role", "website_url", "instagram_handle", "city", "state")},
+           "company_name": "Outra razão", "trade_name": "Outra", "email": "contato@sorrisopleno.com.br", "whatsapp_e164": None, "phone_source": None}
+    for _ in range(2):  # 1ª: o lead ainda existe; 2ª: foi apagado
+        with pytest.raises(jobs.Skip, match="descadastrado"):
+            async with db.service_tx() as conn:
+                await jobs.upsert_lead(conn, ws, row, {})
+        async with db.service_tx() as conn:
+            await conn.execute("delete from outbound_engine.leads where workspace_id = %s", (ws,))
+    async with db.service_tx() as conn:
+        assert await jobs.upsert_lead(conn, ws, {**row, "email": "outro@sorrisopleno.com.br"}, {})
+
+
+async def test_suppression_on_edit_and_scope(env):
+    """Contato bloqueado posto num lead ativo descadastra o lead e cancela a fila; outro workspace não é afetado."""
+    ws, camp = env
+    from app import db
+    ins = "insert into outbound_engine.leads (workspace_id, company_name, email, enrichment_data) values (%s, 'X', %s, %s) returning id"
+    async with db.service_tx() as conn:
+        a = (await (await conn.execute(ins, (ws, "a@x.com", db.jsonb({})))).fetchone())["id"]
+        b = (await (await conn.execute(ins, (ws, "b@x.com", db.jsonb({})))).fetchone())["id"]
+        t = (await (await conn.execute(ins, (ws, "t@x.com", db.jsonb({"test_lead": True})))).fetchone())["id"]
+        await conn.execute("insert into outbound_engine.campaign_leads (workspace_id, campaign_id, lead_id) values (%s, %s, %s)", (ws, camp, b))
+        await conn.execute("update outbound_engine.leads set opt_out = true where id in (%s, %s)", (a, t))
+        await conn.execute("delete from outbound_engine.leads where id in (%s, %s)", (a, t))
+        cur = await conn.execute("select count(*) as n from outbound_engine.suppressed_contacts where workspace_id = %s", (ws,))
+        assert (await cur.fetchone())["n"] == 1  # lead de teste não entra na lista
+        await conn.execute("update outbound_engine.leads set email = 'a@x.com' where id = %s", (b,))
+        cur = await conn.execute("select l.opt_out, l.legal_basis, cl.state from outbound_engine.leads l join outbound_engine.campaign_leads cl on cl.lead_id = l.id where l.id = %s", (b,))
+        r = await cur.fetchone()
+        assert r["opt_out"] and r["state"] == "opted_out" and r["legal_basis"] == "legitimate_interest"
+        cur = await conn.execute("select outbound_engine.contact_hash(%s, 'a@x.com') <> outbound_engine.contact_hash(gen_random_uuid(), 'a@x.com') as ok", (ws,))
+        assert (await cur.fetchone())["ok"]
