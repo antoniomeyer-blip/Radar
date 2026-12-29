@@ -37,7 +37,7 @@ radar/
 │   └── src/{job,scheduler,circuit-breaker}/ supervisor, cadence-ticker, maintenance
 └── services/scraper-worker/         INSTÂNCIA DEDICADA (Python · FastAPI · Playwright · HTTPX · dnspython)
     ├── Dockerfile · docker-compose.yml · .env.example (OE_*)
-    ├── app/collectors/  google_maps (Places API New), website, cnpj (BrasilAPI), instagram
+    ├── app/collectors/  google_maps (Places API New), website, cnpj (BrasilAPI), instagram, learning (nota de cursos)
     ├── app/filters.py   anti-contador (> 3 CNPJs de raízes distintas) e fixos (2-5 após o DDD)
     ├── app/audit/       broken_funnel (wa.me, link da bio, agendamento: status + erro exato), screenshot mobile
     ├── app/validation/  email (MX + handshake SMTP + catch-all), whatsapp (checkNumberStatus pelo chip do workspace)
@@ -58,6 +58,26 @@ radar/
 6. Webhooks gravam a resposta, o banco cancela os jobs `queued` do lead, o `intent-classifier` (Claude Haiku 5.5) classifica;
    `positive_permission` em `awaiting_permission` enfileira na hora o card PNG + `delivery_bubbles`; opt-out é automático;
    o copiloto deixa um rascunho na Inbox no estilo do Modo Sombra. 2 aberturas ou 1 clique antecipam o próximo passo.
+
+## Nota de interesse em cursos
+
+Cada lead captado recebe uma nota de 0 a 100 que responde "já faz cursos?" e "tende a fazer novos?", com peso maior para
+cursos de melhoria pessoal. Aparece em `/leads` (lista ordenada pela nota) e em `/approvals`.
+
+1. O job `profile` do scraper-worker lê as redes (`app/collectors/learning.py`):
+
+| Rede | Como lê | Precisa de |
+|---|---|---|
+| Instagram | API oficial da Meta (Business Discovery): bio e até 50 posts de contas comerciais e de criador. Sem token, tenta só a bio pública. | `OE_INSTAGRAM_TOKEN`, `OE_INSTAGRAM_USER_ID` |
+| LinkedIn | Texto colado pelo vendedor em `/leads` ou o resumo do perfil no Brave Search. O Radar não acessa o LinkedIn: os termos proíbem coleta automática. Homônimo é descartado. | nada, ou `OE_BRAVE_API_KEY` |
+| Google | Descrição e avaliações pela Places API (New). | `OE_GOOGLE_MAPS_API_KEY` |
+
+2. O app extrai os sinais com o Claude (`learning-analyzer`). Sinal sem citação literal no texto lido é descartado.
+3. A conta é fixa e fica em `packages/shared/src/learning-score.ts`: 40% histórico, 60% expectativa; sinal antigo, deduzido
+   ou só técnico pesa menos. Sem rede para ler, o lead fica "sem dados" em vez de nota baixa.
+
+O texto lido é apagado quando a análise termina; ficam a nota, as citações e o status de cada rede. Opt-out apaga tudo.
+Aplique a migration 004 antes de publicar o código.
 
 ## Banco: Neon Free (substitutos do Supabase)
 

@@ -1,5 +1,5 @@
 /**
- * Tipos das tabelas do schema outbound_engine (migrations 001 e 002).
+ * Tipos das tabelas do schema outbound_engine (migrations 001 a 004).
  * Mantidos à mão porque o banco é Neon (sem `supabase gen types`).
  * Regra: toda coluna nova numa migration entra aqui no mesmo commit.
  */
@@ -261,7 +261,7 @@ export interface Asset {
   created_at: Date;
 }
 
-export type ScrapeJobKind = "collect" | "audit" | "validate";
+export type ScrapeJobKind = "collect" | "audit" | "validate" | "card" | "profile";
 export type ScrapeJobStatus = "queued" | "running" | "done" | "failed" | "cancelled";
 export interface ScrapeJob {
   id: Uuid;
@@ -279,6 +279,28 @@ export interface ScrapeJob {
   started_at: Date | null;
   finished_at: Date | null;
   created_by: Uuid | null;
+  created_at: Date;
+  updated_at: Date;
+}
+
+export interface LeadLearningScore {
+  lead_id: Uuid;
+  workspace_id: Uuid;
+  linkedin_url: string | null;
+  linkedin_text: string | null;
+  status: "pending" | "collected" | "scored" | "insufficient" | "failed";
+  score: number | null;
+  history_score: number | null;
+  intent_score: number | null;
+  band: "high" | "medium" | "low" | null;
+  confidence: "high" | "medium" | "low" | null;
+  summary: string | null;
+  signals: Json[];
+  sources: Record<string, Json>;
+  model_meta: Record<string, Json>;
+  error: string | null;
+  collected_at: Date | null;
+  scored_at: Date | null;
   created_at: Date;
   updated_at: Date;
 }

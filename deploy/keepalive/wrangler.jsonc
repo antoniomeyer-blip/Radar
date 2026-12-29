@@ -3,7 +3,11 @@
   "name": "radar-keepalive",
   "main": "index.js",
   "compatibility_date": "2026-12-01",
-  "triggers": { "crons": ["*/10 * * * *"] },
+  // Desligado: as 750 h grátis da Render são divididas com outro serviço da conta, que precisa ficar no ar.
+  // Lista vazia apaga o cron no deploy. Para religar: ["*/10 * * * *"].
+  "triggers": { "crons": [] },
   // URL confirmada do serviço radar-workers na Render
-  "vars": { "KEEPALIVE_URL": "https://radar-workers.onrender.com/healthz" }
+  "vars": { "KEEPALIVE_URL": "https://radar-workers.onrender.com/healthz" },
+  // Prévia dos PRs: endereço neutro, para nunca acordar o serviço da Render
+  "previews": { "vars": { "KEEPALIVE_URL": "https://example.com/" } }
 }

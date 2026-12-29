@@ -57,7 +57,7 @@ def healthz() -> dict[str, Any]:
 
 class JobIn(BaseModel):
     workspace_id: str
-    kind: Literal["collect", "validate", "audit"]
+    kind: Literal["collect", "validate", "audit", "profile"]
     campaign_id: str | None = None
     lead_id: str | None = None
     input: dict[str, Any] = {}

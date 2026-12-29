@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
 /** Assina o SSE /api/realtime e faz router.refresh() quando um tópico muda. */
-export function RealtimeRefresh({ topics }: { topics: Array<"inbox" | "approvals" | "channels" | "queue"> }) {
+export function RealtimeRefresh({ topics }: { topics: Array<"inbox" | "approvals" | "channels" | "queue" | "leads"> }) {
   const router = useRouter();
   const [live, setLive] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);

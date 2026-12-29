@@ -53,6 +53,9 @@ export function CampaignForm({ voices }: { voices: Array<{ id: string; name: str
           <label className="flex items-center gap-2 text-sm">
             <input type="checkbox" name="instagram_lookup" defaultChecked /> Buscar Instagram e link da bio
           </label>
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" name="learning_score" defaultChecked /> Dar nota de interesse em cursos (Instagram, LinkedIn e Google)
+          </label>
         </CardBody>
       </Card>
 
