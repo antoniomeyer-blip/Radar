@@ -1,7 +1,7 @@
 import { cookies } from "next/headers";
 import { NextResponse, type NextRequest } from "next/server";
 import { fetchJson } from "@radar/providers";
-import { encryptJson, loadKey } from "@radar/shared";
+import { encryptJson, loadKey, stageForLimit } from "@radar/shared";
 import { getCurrentUser } from "@/lib/auth/session";
 import { serviceTx, userTx } from "@/lib/db";
 import { env } from "@/lib/env";
@@ -56,8 +56,8 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ provider: s
   if (!m) return back("erro=sem_permissao");
   const blob = encryptJson({ refreshToken }, loadKey(e.OE_CREDENTIALS_KEY));
   await serviceTx((tx) => tx`
-    insert into outbound_engine.channels (workspace_id, type, identifier, display_name, provider, credentials_encrypted, daily_limit)
-    values (${m.workspace_id}, 'email', ${email!.toLowerCase()}, ${name ?? null}, ${provider}, ${blob}, 40)
+    insert into outbound_engine.channels (workspace_id, type, identifier, display_name, provider, credentials_encrypted, daily_limit, warmup_stage, warmup_auto)
+    values (${m.workspace_id}, 'email', ${email!.toLowerCase()}, ${name ?? null}, ${provider}, ${blob}, 40, ${stageForLimit(40)}, true)
     on conflict (workspace_id, type, identifier) do update
       set credentials_encrypted = excluded.credentials_encrypted, provider = excluded.provider, status = 'active'`);
   return back("ok=caixa_conectada");

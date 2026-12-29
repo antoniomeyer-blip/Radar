@@ -40,9 +40,9 @@ export async function seedDemo(tx: Tx, userId: string, now = new Date()): Promis
   const ws = w!.id;
 
   const channels = [
-    { type: "whatsapp_unofficial", identifier: "+550000000001", display_name: "Chip comercial 1", provider: "simulator", daily_limit: 60, sent_today: 34, warmup_stage: 8, health_score: 97, status: "active", dns: {} },
-    { type: "whatsapp_unofficial", identifier: "+550000000002", display_name: "Chip comercial 2", provider: "simulator", daily_limit: 40, sent_today: 12, warmup_stage: 4, health_score: 71, status: "paused_risk", dns: {} },
-    { type: "email", identifier: "contato@radar-demo.example", display_name: "Caixa comercial", provider: "smtp_resend", daily_limit: 80, sent_today: 21, warmup_stage: 6, health_score: 94, status: "active", dns: { spf: "ok", dkim: "ok", dmarc: "warn" } },
+    { type: "whatsapp_unofficial", identifier: "+550000000001", display_name: "Chip comercial 1", provider: "simulator", daily_limit: 60, sent_today: 34, warmup_stage: 8, health_score: 97, status: "active", warmup_auto: true, warmup_target: 80, warmup_good_days: 1, dns: {} },
+    { type: "whatsapp_unofficial", identifier: "+550000000002", display_name: "Chip comercial 2", provider: "simulator", daily_limit: 40, sent_today: 12, warmup_stage: 4, health_score: 71, status: "paused_risk", warmup_auto: true, warmup_target: 60, warmup_good_days: 0, dns: {} },
+    { type: "email", identifier: "contato@radar-demo.example", display_name: "Caixa comercial", provider: "smtp_resend", daily_limit: 80, sent_today: 21, warmup_stage: 6, health_score: 94, status: "active", warmup_auto: true, warmup_target: 80, warmup_good_days: 0, dns: { spf: "ok", dkim: "ok", dmarc: "warn" } },
   ].map(({ dns, ...c }) => ({ ...c, id: randomUUID(), workspace_id: ws, business_hours: tx.json(ALWAYS_OPEN), dns_health: tx.json(dns), last_sent_at: ago(25) }));
   await tx`insert into outbound_engine.channels ${tx(channels)}`;
   const [chip1, chip2, mailbox] = channels as [(typeof channels)[0], (typeof channels)[0], (typeof channels)[0]];

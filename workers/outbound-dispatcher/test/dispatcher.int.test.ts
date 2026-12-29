@@ -9,6 +9,7 @@ import { encryptJson } from "@radar/shared";
 import { pino } from "pino";
 import { processJob, type ProcessDeps } from "../src/job/process-job";
 import { sweepEmailBreakers } from "../src/circuit-breaker/email";
+import { closeWarmupDays } from "../src/scheduler/warmup";
 
 const url = process.env.OE_TEST_DATABASE_URL;
 const d = url ? describe : describe.skip;
@@ -226,5 +227,26 @@ d("outbound-dispatcher (integração)", () => {
     expect(c!.status).toBe("paused_risk");
     const [q] = await asService(db, (tx) => tx<{ channel_id: string }[]>`select channel_id from outbound_engine.outbound_queue where idempotency_key = ${`t-${clId}`}`);
     expect(q!.channel_id).toBe(email2);
+  });
+
+  it("aquecimento: sobe com dias bons, recua após disjuntor e fecha cada dia uma vez só", async () => {
+    const add = (identifier: string, good: number, auto = true) => asService(db, async (tx) => {
+      const [c] = await tx<{ id: string }[]>`
+        insert into outbound_engine.channels (workspace_id, type, identifier, provider, daily_limit, warmup_stage, sent_today, warmup_auto, warmup_good_days, warmup_checked_at)
+        values (${ws}, 'whatsapp_unofficial', ${identifier}, 'evolution', 30, 4, 25, ${auto}, ${good}, now() - interval '1 day') returning id`;
+      return c!.id;
+    });
+    const up = await add("+5511900000011", 1);
+    const down = await add("+5511900000012", 1);
+    const manual = await add("+5511900000013", 1, false);
+    await asService(db, (tx) => tx`insert into outbound_engine.channel_alerts (workspace_id, channel_id, kind) values (${ws}, ${down}, 'wpp_failure_breaker')`);
+    const limits = async () => {
+      const rows = await asService(db, (tx) => tx<{ id: string; daily_limit: number }[]>`select id, daily_limit from outbound_engine.channels where id = any(${[up, down, manual]}::uuid[])`);
+      return [up, down, manual].map((id) => rows.find((r) => r.id === id)!.daily_limit);
+    };
+    await asService(db, (tx) => closeWarmupDays(tx, log));
+    expect(await limits()).toEqual([37, 25, 30]);
+    await asService(db, (tx) => closeWarmupDays(tx, log));
+    expect(await limits()).toEqual([37, 25, 30]);
   });
 });

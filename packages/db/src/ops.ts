@@ -18,7 +18,7 @@ import type { Campaign, CampaignLead, ChannelPublic as Channel, Lead, TrojanAudi
 /** Colunas de channels legíveis por `authenticated` (credentials_encrypted fica de fora). */
 export const CHANNEL_PUBLIC_COLUMNS = [
   "id", "workspace_id", "type", "identifier", "display_name", "provider", "daily_limit", "sent_today",
-  "warmup_stage", "health_score", "status", "paused_until", "consecutive_failures", "business_hours",
+  "warmup_stage", "warmup_auto", "warmup_target", "warmup_good_days", "warmup_checked_at", "health_score", "status", "paused_until", "consecutive_failures", "business_hours",
   "voice_clone_id", "dns_health", "last_sent_at", "created_at", "updated_at",
 ] as const;
 
