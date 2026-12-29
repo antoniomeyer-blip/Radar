@@ -23,6 +23,12 @@ services:
         sync: false
       - key: OE_GOOGLE_MAPS_API_KEY
         sync: false
+      - key: OE_INSTAGRAM_TOKEN
+        sync: false
+      - key: OE_INSTAGRAM_USER_ID
+        sync: false
+      - key: OE_BRAVE_API_KEY
+        sync: false
       - key: OE_RESEND_API_KEY
         sync: false
       - key: OE_GOOGLE_CLIENT_ID

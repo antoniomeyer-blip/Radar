@@ -33,6 +33,7 @@ export async function createCampaignAction(_prev: CampaignFormState, form: FormD
     max_leads: Number(form.get("max_leads") ?? 100),
     require_website: form.get("require_website") === "on",
     instagram_lookup: form.get("instagram_lookup") === "on",
+    learning_score: form.get("learning_score") === "on",
   });
   if (!icp.success) return { error: `ICP inválido: ${icp.error.issues.map((i) => i.path.join(".")).join(", ")}` };
 

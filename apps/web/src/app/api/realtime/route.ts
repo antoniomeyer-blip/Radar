@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
  * usuário) o último instante de mudança de cada tópico e avisa o browser, que
  * faz router.refresh(). Barato no Neon: 1 query agregada por ciclo.
  */
-const TOPICS = ["inbox", "approvals", "channels", "queue"] as const;
+const TOPICS = ["inbox", "approvals", "channels", "queue", "leads"] as const;
 type Topic = (typeof TOPICS)[number];
 
 export async function GET(req: NextRequest) {
@@ -35,7 +35,8 @@ export async function GET(req: NextRequest) {
                  from outbound_engine.messages m) as inbox,
               (select max(updated_at)::text from outbound_engine.campaign_leads) as approvals,
               (select max(updated_at)::text from outbound_engine.channels) as channels,
-              (select max(updated_at)::text from outbound_engine.outbound_queue) as queue`);
+              (select max(updated_at)::text from outbound_engine.outbound_queue) as queue,
+              (select max(updated_at)::text from outbound_engine.lead_learning_scores) as leads`);
           const changed = [...wanted].filter((t) => row && last[t] !== undefined && row[t] !== last[t]);
           if (row) last = Object.fromEntries([...wanted].map((t) => [t, row[t] ?? ""]));
           if (changed.length) send("change", { topics: changed });

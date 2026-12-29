@@ -2,11 +2,12 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Activity, Inbox, Layers, Megaphone, Radio } from "lucide-react";
+import { Activity, Inbox, Layers, Megaphone, Radio, Users } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const ITEMS = [
   { href: "/approvals", label: "Aprovações", icon: Layers },
+  { href: "/leads", label: "Leads", icon: Users },
   { href: "/inbox", label: "Inbox", icon: Inbox },
   { href: "/campaigns", label: "Campanhas", icon: Megaphone },
   { href: "/channels", label: "Canais", icon: Radio },

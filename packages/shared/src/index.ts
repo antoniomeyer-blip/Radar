@@ -6,3 +6,4 @@ export * from "./tracking";
 export * from "./phone";
 export * from "./cadence";
 export * from "./circuit-breaker";
+export * from "./learning-score";

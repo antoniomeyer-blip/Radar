@@ -15,6 +15,7 @@ from .audit.screenshot import Screenshotter
 from .collectors import cnpj as cnpj_mod
 from .collectors.google_maps import city_of, search_places
 from .collectors.instagram import fetch_profile
+from .collectors.learning import read_all
 from .collectors.website import SiteFacts, parse_site, valid_cnpj
 from .config import settings
 from .db import jsonb, service_tx
@@ -40,6 +41,7 @@ async def handle_collect(job: dict[str, Any], http: httpx.AsyncClient) -> dict[s
     inp = job["input"] or {}
     icp = inp.get("icp") or {}
     want_audit = bool(inp.get("trojan") or inp.get("gap_detector"))
+    want_learning = bool(icp.get("learning_score", True))
     max_leads = int(icp.get("max_leads") or 100)
     stats: dict[str, Any] = {"places": 0, "leads": 0, "skipped": {}, "errors": 0}
     seen: set[str] = set()
@@ -65,7 +67,7 @@ async def handle_collect(job: dict[str, Any], http: httpx.AsyncClient) -> dict[s
                     continue
                 stats["leads"] += 1
                 await enqueue(job["workspace_id"], "validate", lead_id=lead_id, campaign_id=job["campaign_id"],
-                              input={"audit": want_audit})
+                              input={"audit": want_audit, "learning": want_learning})
     return stats
 
 
@@ -242,6 +244,8 @@ async def handle_validate(job: dict[str, Any], http: httpx.AsyncClient) -> dict[
     if not reachable:
         result["discarded"] = "sem canal entregável"
         return result
+    if (job["input"] or {}).get("learning"):
+        await enqueue(job["workspace_id"], "profile", lead_id=lead["id"], campaign_id=job["campaign_id"])
     if job["campaign_id"]:
         if (job["input"] or {}).get("audit"):
             await enqueue(job["workspace_id"], "audit", lead_id=lead["id"], campaign_id=job["campaign_id"])
@@ -304,23 +308,49 @@ async def handle_audit(job: dict[str, Any], http: httpx.AsyncClient, shots: Scre
         if handle and not lead["instagram_handle"]:
             await conn.execute("update outbound_engine.leads set instagram_handle = %s where id = %s", (handle, lead["id"]))
 
-    callback = await request_analysis(http, audit_id)
+    callback = await request_analysis(http, f"audits/{audit_id}/analyze")
     return {"audit_id": audit_id, "audit_type": audit_type, "findings": len(findings), "screenshot": bool(png), "analysis": callback}
 
 
-async def request_analysis(http: httpx.AsyncClient, audit_id: str) -> dict[str, Any]:
-    """Avisa o BFF (Next.js) para rodar o trojan-analyzer (2 gargalos + balões)."""
+async def request_analysis(http: httpx.AsyncClient, path: str) -> dict[str, Any]:
+    """Avisa o BFF (Next.js) para rodar a IA (trojan-analyzer ou nota de cursos)."""
     s = settings()
     if not s.internal_api_token:
         return {"status": "not_sent", "reason": "OE_INTERNAL_API_TOKEN ausente"}
     try:
         r = await http.post(
-            f"{s.app_url.rstrip('/')}/api/internal/audits/{audit_id}/analyze",
+            f"{s.app_url.rstrip('/')}/api/internal/{path}",
             headers={"Authorization": f"Bearer {s.internal_api_token}"},
         )
         return {"status": r.status_code}
     except httpx.HTTPError as exc:
         return {"status": "error", "reason": f"{type(exc).__name__}: {exc}"[:200]}
+
+
+# -----------------------------------------------------------------------------
+# profile (Instagram + LinkedIn + Google → o app calcula a nota de interesse em cursos)
+# -----------------------------------------------------------------------------
+async def handle_profile(job: dict[str, Any], http: httpx.AsyncClient) -> dict[str, Any]:
+    lead = await load_lead(job["lead_id"])
+    if lead is None or lead["opt_out"]:
+        return {"skipped": "lead inexistente ou opt-out"}
+    async with service_tx() as conn:
+        cur = await conn.execute(
+            "select linkedin_url, linkedin_text from outbound_engine.lead_learning_scores where lead_id = %s", (lead["id"],))
+        given = await cur.fetchone() or {}
+    sources = await read_all(http, lead, linkedin_url=given.get("linkedin_url"), linkedin_text=given.get("linkedin_text"))
+    async with service_tx() as conn:
+        # o opt-out pode ter chegado durante a leitura: só grava se o lead continua ativo
+        cur = await conn.execute(
+            """insert into outbound_engine.lead_learning_scores (lead_id, workspace_id, status, sources, collected_at)
+               select id, workspace_id, 'collected', %s, now() from outbound_engine.leads where id = %s and not opt_out for update
+               on conflict (lead_id) do update set status = 'collected', sources = excluded.sources, collected_at = now(), error = null
+               returning lead_id""", (jsonb(sources), lead["id"]))
+        if not await cur.fetchone():
+            return {"skipped": "opt-out durante a leitura"}
+    callback = await request_analysis(http, f"leads/{lead['id']}/learning-score")
+    return {"sources": {k: {"status": v["status"], "items": len(v["items"]), "note": v["note"]} for k, v in sources.items()},
+            "analysis": callback}
 
 
 # -----------------------------------------------------------------------------

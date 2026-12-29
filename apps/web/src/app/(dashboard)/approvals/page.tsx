@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import type { Lead, TrojanAudit } from "@radar/db";
+import type { Lead, LeadLearningScore, TrojanAudit } from "@radar/db";
 import { DetectedGap, renderTemplate } from "@radar/shared";
 import { leadVars, trojanCardUrl } from "@radar/db";
 import { PageHeader } from "@/components/page-header";
@@ -7,6 +7,7 @@ import { RealtimeRefresh } from "@/components/realtime";
 import { requireWorkspace } from "@/lib/auth/session";
 import { userTx } from "@/lib/db";
 import { opsConfig } from "@/lib/env";
+import { learningView } from "@/lib/learning-view";
 import { ApprovalQueue, type ApprovalItem } from "./queue";
 
 export const metadata: Metadata = { title: "Aprovações" };
@@ -14,14 +15,15 @@ export const metadata: Metadata = { title: "Aprovações" };
 export default async function ApprovalsPage() {
   const { user, workspace } = await requireWorkspace();
   const rows = await userTx(user.id, (tx) => tx<
-    Array<{ id: string; campaign_name: string; trojan_enabled: boolean; first_step: unknown; lead: Lead; audit: TrojanAudit | null }>
+    Array<{ id: string; campaign_name: string; trojan_enabled: boolean; first_step: unknown; lead: Lead; audit: TrojanAudit | null; learning: LeadLearningScore | null }>
   >`
     select cl.id, c.name as campaign_name, c.trojan_enabled, c.cadence_rules -> 'steps' -> 0 as first_step,
-           to_jsonb(l) as lead, to_jsonb(a) as audit
+           to_jsonb(l) as lead, to_jsonb(a) as audit, to_jsonb(s) - 'sources' - 'linkedin_text' as learning
       from outbound_engine.campaign_leads cl
       join outbound_engine.campaigns c on c.id = cl.campaign_id
       join outbound_engine.leads l on l.id = cl.lead_id
       left join outbound_engine.trojan_audits a on a.id = cl.trojan_audit_id
+      left join outbound_engine.lead_learning_scores s on s.lead_id = l.id
      where cl.workspace_id = ${workspace.id} and cl.state = 'pending_approval' and not l.opt_out
      order by cl.created_at
      limit 50`);
@@ -48,6 +50,7 @@ export default async function ApprovalsPage() {
         source: r.lead.phone_source,
         enrichment: r.lead.enrichment_data,
       },
+      learning: learningView(r.learning),
       gaps,
       evidence: r.audit?.raw_evidence ?? null,
       // caminho relativo: o preview funciona em qualquer host, o lead recebe a URL absoluta

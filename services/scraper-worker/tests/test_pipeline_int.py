@@ -1,4 +1,4 @@
-"""Ponta a ponta contra um Postgres com as migrations 000-002 (OE_TEST_DATABASE_URL).
+"""Ponta a ponta contra um Postgres com as migrations 000-004 (OE_TEST_DATABASE_URL).
 
 Places/BrasilAPI/Instagram/callback do BFF são simulados; o site do lead é servido de verdade em
 127.0.0.1 para o Playwright tirar o screenshot mobile.
@@ -130,6 +130,9 @@ async def test_collect_validate_audit(env, site_url, monkeypatch):
             200, text='{"biography":"Agende pelo link","external_url":"https://linktr.ee/sorrisopleno"}')
         mock.get("https://linktr.ee/sorrisopleno").respond(404)
         mock.get("https://wa.me/551933334444").respond(200, text="ok")
+        scored = mock.post(url__regex=r"http://bff\.test/api/internal/leads/.+/learning-score").respond(202, json={"accepted": True})
+        mock.get("https://places.googleapis.com/v1/places/p1").respond(200, json={
+            "googleMapsUri": "https://maps.google.com/?cid=1", "reviews": [{"text": {"text": "A doutora vive se atualizando"}}]})
         callback = mock.post(url__regex=r"http://bff\.test/api/internal/audits/.+/analyze").respond(202, json={"accepted": True})
 
         await jobs.enqueue(ws, "collect", campaign_id=camp, input={
@@ -137,8 +140,8 @@ async def test_collect_validate_audit(env, site_url, monkeypatch):
             "trojan": True})
         ran = await run_all(Worker(), ws)
 
-    assert ran == ["collect", "validate", "audit"]
-    assert maps.called and callback.called
+    assert ran == ["collect", "validate", "profile", "audit"]
+    assert maps.called and callback.called and scored.called
     async with db.service_tx() as conn:
         cur = await conn.execute("select * from outbound_engine.leads where workspace_id = %s", (ws,))
         leads = await cur.fetchall()
@@ -149,6 +152,12 @@ async def test_collect_validate_audit(env, site_url, monkeypatch):
         assert lead["whatsapp_e164"] == "+5519998887777" and lead["phone_source"] == "google_maps"
         assert lead["email"] == "contato@sorrisopleno.com.br" and lead["email_status"] == "valid"
         assert lead["instagram_handle"] == "sorrisopleno"
+        cur = await conn.execute("select * from outbound_engine.lead_learning_scores where lead_id = %s", (lead["id"],))
+        learning = await cur.fetchone()
+        assert learning["status"] == "collected" and learning["score"] is None
+        assert learning["sources"]["instagram"]["items"][0]["text"] == "Agende pelo link"
+        assert learning["sources"]["linkedin"]["status"] == "missing"
+        assert learning["sources"]["google"]["items"][0]["ref"] == "google.review[0]"
         cur = await conn.execute("select * from outbound_engine.scrape_jobs where workspace_id = %s and kind = 'collect'", (ws,))
         collect = await cur.fetchone()
         assert collect["status"] == "done"
@@ -181,3 +190,13 @@ async def test_collect_validate_audit(env, site_url, monkeypatch):
         png = bytes((await cur.fetchone())["content"])
         assert png[:8] == b"\x89PNG\r\n\x1a\n"
         open("/tmp/card-test.png", "wb").write(png)
+    # opt-out apaga a avaliação e impede uma nova
+    async with db.service_tx() as conn:
+        await conn.execute("update outbound_engine.leads set opt_out = true where id = %s", (lead["id"],))
+        cur = await conn.execute("select 1 from outbound_engine.lead_learning_scores where lead_id = %s", (lead["id"],))
+        assert await cur.fetchone() is None
+    await jobs.enqueue(ws, "profile", lead_id=str(lead["id"]))
+    assert await run_all(Worker(), ws) == ["profile"]
+    async with db.service_tx() as conn:
+        cur = await conn.execute("select 1 from outbound_engine.lead_learning_scores where lead_id = %s", (lead["id"],))
+        assert await cur.fetchone() is None

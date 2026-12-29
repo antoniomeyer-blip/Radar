@@ -17,6 +17,10 @@ class Settings(BaseSettings):
     credentials_key: str = ""  # mesma chave AES-256-GCM do app (checkNumberStatus pelo chip do workspace)
 
     google_maps_api_key: str = ""  # Places API (New) Text Search
+    # Nota de interesse em cursos (opcionais: sem elas a rede entra como "não lida")
+    instagram_token: str = ""  # Meta: Business Discovery, token de longa duração
+    instagram_user_id: str = ""  # id da conta comercial do Instagram dona do token
+    brave_api_key: str = ""  # Brave Search: resumo público do perfil do LinkedIn
     brasilapi_url: str = "https://brasilapi.com.br/api/cnpj/v1"
 
     concurrency: int = 2  # jobs simultâneos nesta instância

@@ -122,6 +122,8 @@ export const IcpConfig = z.object({
   max_leads: z.number().int().min(1).max(2000).default(100),
   require_website: z.boolean().default(false),
   instagram_lookup: z.boolean().default(true),
+  /** Nota de interesse em cursos (Instagram, LinkedIn e Google) para cada lead captado. */
+  learning_score: z.boolean().default(true),
 });
 export type IcpConfig = z.infer<typeof IcpConfig>;
 

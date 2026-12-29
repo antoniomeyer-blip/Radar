@@ -7,6 +7,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/input";
+import { LearningSummary } from "@/components/learning-score";
+import type { LearningView } from "@/lib/learning-view";
 import { approveAction, discardAction } from "./actions";
 
 export interface ApprovalItem {
@@ -27,6 +29,7 @@ export interface ApprovalItem {
     source: string | null;
     enrichment: unknown;
   };
+  learning: LearningView | null;
   gaps: DetectedGap[];
   evidence: unknown;
   cardUrl: string | null;
@@ -163,6 +166,11 @@ export function ApprovalQueue({ items }: { items: ApprovalItem[] }) {
             {l.instagram ? <Row icon={<AtSign className="h-4 w-4" />} label={`@${l.instagram}`} /> : null}
             {l.source ? <Row icon={<span className="text-[10px]">src</span>} label={`telefone via ${l.source}`} /> : null}
           </dl>
+          {current.learning ? (
+            <div className="mt-5">
+              <LearningSummary view={current.learning} max={2} />
+            </div>
+          ) : null}
           {current.gaps.length ? (
             <div className="mt-5 space-y-2">
               <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Gargalos verificados</h3>
