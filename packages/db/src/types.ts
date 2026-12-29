@@ -76,6 +76,10 @@ export interface Channel {
   daily_limit: number;
   sent_today: number;
   warmup_stage: number;
+  warmup_auto: boolean;
+  warmup_target: number;
+  warmup_good_days: number;
+  warmup_checked_at: Date;
   health_score: number;
   status: ChannelStatus;
   paused_until: Date | null;

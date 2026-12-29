@@ -3,6 +3,7 @@ import { zonedParts } from "@radar/shared";
 import type { Logger } from "../logger";
 import { sweepEmailBreakers } from "../circuit-breaker/email";
 import { sweepWhatsappBreakers } from "../circuit-breaker/whatsapp";
+import { closeWarmupDays } from "./warmup";
 
 /**
  * Substitui o pg_cron (o Neon Free não tem): reset diário à meia-noite de
@@ -29,7 +30,10 @@ export class Maintenance {
       this.lastResetDay = row?.meta?.last_reset_day ?? "";
     }
     if (this.lastResetDay !== day) {
-      await asService(this.db, (tx) => tx`select outbound_engine.reset_daily_limits()`);
+      await asService(this.db, async (tx) => {
+        await closeWarmupDays(tx, this.log, now); // precisa do sent_today de ontem
+        await tx`select outbound_engine.reset_daily_limits()`;
+      });
       this.lastResetDay = day;
       this.log.info({ day }, "limites diários zerados");
     }

@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import type { Channel } from "@radar/db";
 import { createWhatsAppProvider, type WhatsAppCredentials } from "@radar/providers";
-import { decryptJson, encryptJson, loadKey, normalizeBrPhone } from "@radar/shared";
+import { decryptJson, encryptJson, loadKey, normalizeBrPhone, stageForLimit } from "@radar/shared";
 import { aiEnabled } from "@/lib/ai/client";
 import { cloneVoice, lastConversations, parseWhatsappExport } from "@/lib/ai/voice-cloner";
 import { isAdmin, requireWorkspace } from "@/lib/auth/session";
@@ -54,9 +54,9 @@ export async function connectWhatsappAction(_prev: ActionState, form: FormData):
   const key = loadKey(e.OE_CREDENTIALS_KEY);
 
   const [row] = await serviceTx((tx) => tx<{ id: string }[]>`
-    insert into outbound_engine.channels (workspace_id, type, identifier, display_name, provider, daily_limit, warmup_stage, status)
+    insert into outbound_engine.channels (workspace_id, type, identifier, display_name, provider, daily_limit, warmup_stage, warmup_auto, status)
     values (${ctx.workspace.id}, ${provider === "cloud_api" ? "whatsapp_official" : "whatsapp_unofficial"}, ${number},
-            ${String(form.get("display_name") ?? "").trim() || null}, ${provider}, ${warm.limit}, ${warm.stage},
+            ${String(form.get("display_name") ?? "").trim() || null}, ${provider}, ${warm.limit}, ${warm.stage}, true,
             ${provider === "cloud_api" ? "active" : "disconnected"})
     on conflict (workspace_id, type, identifier) do update set provider = excluded.provider
     returning id`);
@@ -126,8 +126,8 @@ export async function connectSmtpAction(_prev: ActionState, form: FormData): Pro
   const warm = WARMUP[String(form.get("warmup") ?? "novo")] ?? WARMUP.novo!;
   const blob = encryptJson(secret, loadKey(env().OE_CREDENTIALS_KEY));
   await serviceTx((tx) => tx`
-    insert into outbound_engine.channels (workspace_id, type, identifier, display_name, provider, credentials_encrypted, daily_limit, warmup_stage)
-    values (${ctx.workspace.id}, 'email', ${email}, ${String(form.get("display_name") ?? "").trim() || null}, ${provider}, ${blob}, ${warm.limit}, ${warm.stage})
+    insert into outbound_engine.channels (workspace_id, type, identifier, display_name, provider, credentials_encrypted, daily_limit, warmup_stage, warmup_auto)
+    values (${ctx.workspace.id}, 'email', ${email}, ${String(form.get("display_name") ?? "").trim() || null}, ${provider}, ${blob}, ${warm.limit}, ${warm.stage}, true)
     on conflict (workspace_id, type, identifier) do update set credentials_encrypted = excluded.credentials_encrypted, provider = excluded.provider`);
   revalidatePath("/channels");
   return { ok: "Caixa conectada. Rode a checagem de DNS antes de disparar." };
@@ -187,13 +187,18 @@ export async function updateChannelAction(form: FormData): Promise<void> {
   const start = String(form.get("start") ?? "08:30");
   const end = String(form.get("end") ?? "18:00");
   const bh = { tz: "America/Sao_Paulo", days: Object.fromEntries(days.map((d) => [d, [[start, end]]])), holidays: [] };
-  const limit = z.coerce.number().int().min(0).max(1000).parse(form.get("daily_limit"));
-  const stage = z.coerce.number().int().min(0).max(10).parse(form.get("warmup_stage"));
+  // Com o automático ligado, limite e estágio ficam travados na tela e não vêm no formulário.
+  const auto = form.get("warmup_auto") === "on";
+  const target = z.coerce.number().int().min(1).max(1000).parse(form.get("warmup_target"));
+  const limit = form.has("daily_limit") ? z.coerce.number().int().min(0).max(1000).parse(form.get("daily_limit")) : null;
+  const typed = form.has("warmup_stage") ? z.coerce.number().int().min(0).max(10).parse(form.get("warmup_stage")) : null;
+  const stage = auto && limit !== null ? stageForLimit(limit) : typed;
   const status = z.enum(["active", "paused_risk"]).parse(form.get("status"));
   const voice = z.string().uuid().safeParse(form.get("voice_clone_id"));
   await userTx(ctx.user.id, (tx) => tx`
     update outbound_engine.channels
-       set daily_limit = ${limit}, warmup_stage = ${stage}, business_hours = ${tx.json(bh)}, status = ${status},
+       set daily_limit = coalesce(${limit}::int, daily_limit), warmup_stage = coalesce(${stage}::int, warmup_stage),
+           warmup_auto = ${auto}, warmup_target = ${target}, business_hours = ${tx.json(bh)}, status = ${status},
            voice_clone_id = ${voice.success ? voice.data : null}
      where id = ${id} and status <> 'disconnected'`);
   revalidatePath("/channels");

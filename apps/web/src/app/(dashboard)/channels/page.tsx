@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Mail, MessageCircle, ShieldCheck, Trash2 } from "lucide-react";
 import { CHANNEL_PUBLIC_COLUMNS, type ChannelPublic, type VoiceProfile } from "@radar/db";
-import { parseBusinessHours } from "@radar/shared";
+import { nextWarmupLimit, parseBusinessHours, WARMUP_GOOD_DAYS } from "@radar/shared";
 import { PageHeader } from "@/components/page-header";
 import { RealtimeRefresh } from "@/components/realtime";
 import { Badge } from "@/components/ui/badge";
@@ -30,6 +30,16 @@ function Light({ v, label }: { v: unknown; label: string }) {
   );
 }
 
+/** Resumo do aquecimento na linha do canal. */
+function warmupLabel(c: ChannelPublic): string {
+  if (!c.warmup_auto) return `estágio ${c.warmup_stage}`;
+  if (c.status === "paused_risk") return "aquecimento parado enquanto pausado";
+  const next = nextWarmupLimit(c.daily_limit, c.warmup_target);
+  if (next === null) return `aquecido, na meta de ${c.warmup_target}/dia`;
+  const left = Math.max(1, WARMUP_GOOD_DAYS - c.warmup_good_days);
+  return `aquecendo até ${c.warmup_target}/dia, sobe para ${next} após ${left} ${left === 1 ? "dia bom" : "dias bons"}`;
+}
+
 export default async function ChannelsPage({ searchParams }: { searchParams: Promise<{ ok?: string; erro?: string }> }) {
   const { user, workspace, role } = await requireWorkspace();
   const admin = isAdmin(role);
@@ -48,7 +58,7 @@ export default async function ChannelsPage({ searchParams }: { searchParams: Pro
       {q.erro ? <p className="rounded-md bg-red-50 px-4 py-2 text-sm text-red-700">Falha na conexão: {q.erro}</p> : null}
 
       <Card>
-        <CardHeader title="Canais conectados" description="Limite diário, aquecimento, horário comercial e saúde de DNS." />
+        <CardHeader title="Canais conectados" description="Com o aquecimento automático, o limite sobe um degrau a cada 2 dias bons e recua se houver risco de bloqueio." />
         <div className="divide-y divide-border">
           {channels.length === 0 ? <p className="px-5 py-8 text-center text-sm text-muted-foreground">Nenhum canal ainda.</p> : null}
           {channels.map((c) => {
@@ -62,7 +72,7 @@ export default async function ChannelsPage({ searchParams }: { searchParams: Pro
                   <div className="min-w-0 flex-1">
                     <div className="truncate text-sm font-medium">{c.display_name ? `${c.display_name} · ` : ""}{c.identifier}</div>
                     <div className="text-[11px] text-muted-foreground">
-                      {c.provider} · estágio {c.warmup_stage} · último envio {timeAgo(c.last_sent_at)}
+                      {c.provider} · {warmupLabel(c)} · último envio {timeAgo(c.last_sent_at)}
                       {c.paused_until && new Date(c.paused_until) > new Date() ? ` · pausado até ${new Date(c.paused_until).toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo" })}` : ""}
                     </div>
                   </div>
@@ -77,8 +87,10 @@ export default async function ChannelsPage({ searchParams }: { searchParams: Pro
                   <div className="mt-3 flex flex-wrap items-end gap-4 rounded-md bg-muted/60 p-3">
                     <form action={updateChannelAction} className="flex flex-wrap items-end gap-3">
                       <input type="hidden" name="id" value={c.id} />
-                      <label className="text-xs">Limite/dia<Input name="daily_limit" type="number" defaultValue={c.daily_limit} className="w-20" /></label>
-                      <label className="text-xs">Estágio<Input name="warmup_stage" type="number" min={0} max={10} defaultValue={c.warmup_stage} className="w-16" /></label>
+                      <label className="text-xs">Limite/dia<Input name="daily_limit" type="number" defaultValue={c.daily_limit} disabled={c.warmup_auto} className="w-20" /></label>
+                      <label className="text-xs">Estágio<Input name="warmup_stage" type="number" min={0} max={10} defaultValue={c.warmup_stage} disabled={c.warmup_auto} className="w-16" /></label>
+                      <label className="flex h-9 items-center gap-2 text-xs"><input type="checkbox" name="warmup_auto" defaultChecked={c.warmup_auto} /> Aquecer sozinho</label>
+                      <label className="text-xs">Meta/dia<Input name="warmup_target" type="number" min={1} max={1000} defaultValue={c.warmup_target} className="w-20" /></label>
                       <div className="text-xs">
                         Dias
                         <div className="flex gap-1 pt-2">
