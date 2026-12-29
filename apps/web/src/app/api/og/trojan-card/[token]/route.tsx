@@ -27,6 +27,8 @@ export async function GET(_req: NextRequest, ctx: { params: Promise<{ token: str
         select content from outbound_engine.assets where id = ${assetId} and workspace_id = ${audit.workspace_id}`;
       if (card) return { card };
     }
+    // Área de demonstração: card pronto em public/demo.
+    if (audit.asset_image_url?.startsWith("/demo/")) return { demo: audit.asset_image_url };
     if (onWorkers) return { pending: true as const };
     const [lead] = await tx<Lead[]>`select * from outbound_engine.leads where id = ${audit.lead_id}`;
     const [shot] = await tx<{ content: Uint8Array; mime_type: string }[]>`
@@ -40,6 +42,7 @@ export async function GET(_req: NextRequest, ctx: { params: Promise<{ token: str
       headers: { "content-type": "image/png", "cache-control": "public, max-age=86400, immutable" },
     });
   }
+  if (found && "demo" in found && found.demo) return Response.redirect(new URL(found.demo, env().APP_URL), 302);
   if (found && "pending" in found) return new Response("card em preparo", { status: 503, headers: { "retry-after": "60" } });
   if (!found || !("lead" in found) || !found.lead) return new Response("not found", { status: 404 });
 
