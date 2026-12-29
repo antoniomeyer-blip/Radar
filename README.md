@@ -79,6 +79,15 @@ cursos de melhoria pessoal. Aparece em `/leads` (lista ordenada pela nota) e em 
 O texto lido é apagado quando a análise termina; ficam a nota, as citações e o status de cada rede. Opt-out apaga tudo.
 Aplique a migration 004 antes de publicar o código.
 
+## LGPD por lead
+
+Em `/leads`, cada lead mostra a origem de cada dado, a data da captação e a base legal (legítimo interesse por padrão; o
+vendedor troca e anota). O botão **Descadastrar lead** cancela a fila, encerra as campanhas e registra quem fez.
+
+O descadastro vale para o contato: `suppressed_contacts` guarda só o hash do e-mail e do telefone, por workspace. Se a empresa
+for captada de novo, o cadastro é desfeito (`descadastrado` no resultado da captação). Leads de teste e da demonstração não
+entram na lista. Aplique a migration 006 antes de publicar o código.
+
 ## Banco: Neon Free (substitutos do Supabase)
 
 | Supabase | No Radar |

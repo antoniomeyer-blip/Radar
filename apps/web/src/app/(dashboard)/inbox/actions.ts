@@ -8,6 +8,7 @@ import { aiEnabled } from "@/lib/ai/client";
 import { canWrite, requireWorkspace } from "@/lib/auth/session";
 import { createDraft } from "@/lib/cadence/engine";
 import { userTx } from "@/lib/db";
+import { optOutLead } from "@/lib/privacy";
 
 export interface InboxResult {
   ok: boolean;
@@ -58,13 +59,12 @@ export async function regenerateDraftAction(campaignLeadId: string): Promise<Inb
 }
 
 export async function optOutAction(campaignLeadId: string): Promise<InboxResult> {
-  const { user, role } = await requireWorkspace();
+  const { user, workspace, role } = await requireWorkspace();
   if (!canWrite(role)) return { ok: false, message: "Seu papel é somente leitura." };
-  await userTx(user.id, async (tx) => {
-    const [cl] = await tx<{ lead_id: string; workspace_id: string }[]>`select lead_id, workspace_id from outbound_engine.campaign_leads where id = ${campaignLeadId}`;
-    if (!cl) return;
-    await tx`update outbound_engine.leads set opt_out = true where id = ${cl.lead_id}`;
-  });
+  const [cl] = await userTx(user.id, (tx) => tx<{ lead_id: string }[]>`
+    select lead_id from outbound_engine.campaign_leads where id = ${campaignLeadId} and workspace_id = ${workspace.id}`);
+  if (!cl) return { ok: false, message: "Conversa não encontrada." };
+  await optOutLead(user.id, workspace.id, cl.lead_id, "inbox");
   revalidatePath("/inbox");
   return { ok: true, message: "Opt-out aplicado: fila cancelada e campanhas encerradas." };
 }

@@ -172,13 +172,15 @@ async def ingest_place(job: dict[str, Any], place: dict[str, Any], icp: dict[str
 
 async def upsert_lead(conn: AsyncConnection, ws: str, row: dict[str, Any], enrichment: dict[str, Any]) -> str:
     cur = await conn.execute(
-        """select id from outbound_engine.leads where workspace_id = %s and (
+        """select id, opt_out from outbound_engine.leads where workspace_id = %s and (
              (%s::text is not null and whatsapp_e164 = %s) or (%s::text is not null and email = %s) or
              (%s::text is not null and cnpj = %s)) order by created_at limit 1""",
         (ws, row["whatsapp_e164"], row["whatsapp_e164"], row["email"], row["email"], row["cnpj"], row["cnpj"]),
     )
     found = await cur.fetchone()
     if found:
+        if found["opt_out"]:  # LGPD: quem pediu para sair não tem os dados atualizados
+            raise Skip("descadastrado")
         lead_id = str(found["id"])
         # só preenche o que estava vazio: nunca sobrescreve opt-out nem dados editados à mão
         await conn.execute(
@@ -205,6 +207,10 @@ async def upsert_lead(conn: AsyncConnection, ws: str, row: dict[str, Any], enric
         except UniqueViolation:
             raise Skip("duplicado") from None
         new = await cur.fetchone()
+        # o banco marca opt_out quando o e-mail ou telefone está na lista de descadastro: desfaz o cadastro
+        cur = await conn.execute("select opt_out from outbound_engine.leads where id = %s", (new["id"],))  # type: ignore[index]
+        if (await cur.fetchone())["opt_out"]:  # type: ignore[index]
+            raise Skip("descadastrado")
     return str(new["id"])  # type: ignore[index]
 
 

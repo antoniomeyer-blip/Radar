@@ -95,6 +95,8 @@ export type ChannelProvider = "evolution" | "waha" | "cloud_api" | "google" | "m
 /** Colunas que `authenticated` pode ler (sem credentials_encrypted). */
 export type ChannelPublic = Omit<Channel, "credentials_encrypted">;
 
+export type LegalBasis = "legitimate_interest" | "consent" | "contract";
+
 export interface Lead {
   id: Uuid;
   workspace_id: Uuid;
@@ -117,6 +119,8 @@ export interface Lead {
   enrichment_data: Record<string, Json>;
   opt_out: boolean;
   opt_out_at: Date | null;
+  legal_basis: LegalBasis;
+  legal_basis_note: string | null;
   created_at: Date;
   updated_at: Date;
 }
