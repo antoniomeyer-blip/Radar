@@ -161,7 +161,7 @@ async function sendWhatsApp(
     await wa.sendPresence(to, "composing", ms);
     // Evolution segura o delay no servidor e WAHA dorme entre start/stopTyping; a Cloud API não tem
     // "digitando…" para primeiro contato, então só respeitamos o mesmo ritmo.
-    if (wa.name === "cloud_api") await wait(ms);
+    if (wa.name === "cloud_api" || wa.name === "simulator") await wait(ms);
     const r = await wa.sendText(to, text);
     ids.push(r.providerMessageId);
     await recordMessage(deps, job, channel, lead, { kind: "wpp_text", body_text: text, provider_message_id: r.providerMessageId, thread_ref: to });
