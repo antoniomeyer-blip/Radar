@@ -11,7 +11,7 @@ import { aiEnabled } from "@/lib/ai/client";
 import { requireWorkspace } from "@/lib/auth/session";
 import { userTx } from "@/lib/db";
 import { cn, fmtDateTime } from "@/lib/utils";
-import { addTestLeadAction, createSimulatorChannelAction, deleteTestLeadAction, pauseSimulatorChannelAction, replyAsLeadAction } from "./actions";
+import { addTestLeadAction, createSimulatorChannelAction, deleteTestLeadAction, openDemoAction, pauseSimulatorChannelAction, replyAsLeadAction } from "./actions";
 
 export const metadata: Metadata = { title: "Modo Teste" };
 
@@ -109,6 +109,15 @@ export default async function TestModePage({ searchParams }: { searchParams: Pro
           A chave da IA (ANTHROPIC_API_KEY) não está configurada no app: sem ela não sai abordagem nem rascunho.
         </p>
       ) : null}
+
+      <Card className="mb-4">
+        <CardHeader title="Demonstração para apresentar" description="Abre uma área separada com leads, conversas e notas fictícios. Cada abertura recria os dados do zero, com datas de hoje." />
+        <CardBody>
+          <form action={openDemoAction}>
+            <SubmitButton pendingText="Montando…">Abrir demonstração</SubmitButton>
+          </form>
+        </CardBody>
+      </Card>
 
       <div className="grid gap-4 md:grid-cols-2">
         <Card>

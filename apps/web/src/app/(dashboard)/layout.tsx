@@ -3,6 +3,7 @@ import { Nav } from "@/components/nav";
 import { requireWorkspace } from "@/lib/auth/session";
 import { userTx } from "@/lib/db";
 import { logoutAction } from "../(auth)/actions";
+import { leaveDemoAction } from "./teste/actions";
 
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
   const { user, workspace } = await requireWorkspace();
@@ -11,6 +12,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
       (select count(*)::int from outbound_engine.campaign_leads where workspace_id = ${workspace.id} and state = 'pending_approval') as approvals,
       (select count(*)::int from outbound_engine.campaign_leads where workspace_id = ${workspace.id}
           and state = 'replied_human' and intent_classification in ('hot','objection','positive_permission')) as inbox`);
+  const demo = workspace.settings.demo === true;
   return (
     <div className="flex min-h-screen">
       <aside className="sticky top-0 flex h-screen w-56 shrink-0 flex-col bg-zinc-950 p-3 text-white">
@@ -34,7 +36,15 @@ export default async function DashboardLayout({ children }: { children: React.Re
           </div>
         </div>
       </aside>
-      <main className="min-w-0 flex-1 px-8 py-8">{children}</main>
+      <main className="min-w-0 flex-1 px-8 py-8">
+        {demo ? (
+          <form action={leaveDemoAction} className="mb-6 flex items-center justify-between rounded-md bg-amber-50 px-4 py-2 text-xs text-amber-900">
+            <span>Demonstração: empresas, pessoas e mensagens são fictícias.</span>
+            <button className="font-medium underline">Voltar para a área real</button>
+          </form>
+        ) : null}
+        {children}
+      </main>
     </div>
   );
 }

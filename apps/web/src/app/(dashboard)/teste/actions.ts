@@ -3,12 +3,14 @@
 import { randomUUID } from "node:crypto";
 import { after } from "next/server";
 import { revalidatePath } from "next/cache";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { encryptJson, loadKey, normalizeBrPhone } from "@radar/shared";
-import { canWrite, isAdmin, requireWorkspace } from "@/lib/auth/session";
+import { canWrite, isAdmin, requireUser, requireWorkspace, WORKSPACE_COOKIE } from "@/lib/auth/session";
 import { storeInbound, triageInbound } from "@/lib/cadence/engine";
 import { serviceTx, userTx } from "@/lib/db";
+import { seedDemo } from "@/lib/demo/seed";
 import { env } from "@/lib/env";
 
 /**
@@ -175,4 +177,19 @@ export async function replyAsLeadAction(form: FormData): Promise<void> {
   revalidatePath("/teste");
   revalidatePath("/inbox");
   back("Resposta enviada como lead. A IA classifica e escreve o rascunho em alguns segundos.");
+}
+
+/** Cria ou recria a área de demonstração (dados fictícios, separada da real) e entra nela. */
+export async function openDemoAction(): Promise<void> {
+  const user = await requireUser();
+  const id = await serviceTx((tx) => seedDemo(tx, user.id));
+  (await cookies()).set(WORKSPACE_COOKIE, id, { httpOnly: true, secure: env().APP_URL.startsWith("https://"), sameSite: "lax", path: "/", maxAge: 86_400 });
+  revalidatePath("/", "layout");
+  redirect("/leads");
+}
+
+export async function leaveDemoAction(): Promise<void> {
+  (await cookies()).delete(WORKSPACE_COOKIE);
+  revalidatePath("/", "layout");
+  redirect("/approvals");
 }
